@@ -99,6 +99,26 @@
       white-space: nowrap;
     }
 
+    .hud-energy {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fde047;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hud-energy.hidden,
+    .hud-note.hidden {
+      display: none;
+    }
+
+    .hud-note {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fdba74;
+      white-space: nowrap;
+    }
+
     .hud-actions {
       display: flex;
       align-items: center;
@@ -656,6 +676,37 @@
       color: #94a3b8;
       font-variant-numeric: tabular-nums;
     }
+
+    .end-energy-text {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fde047;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tutorial-hint {
+      position: absolute;
+      left: 50%;
+      bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      padding: 14px 22px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 2px solid #fde047;
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.5;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .tutorial-hint.hidden {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -667,6 +718,8 @@
       <div class="distance-box">
         <div class="hud-distance-main" id="hudDistance">0 公尺</div>
         <div class="hud-best-sub" id="hudBest">最高 0 公尺</div>
+        <div class="hud-energy hidden" id="hudEnergy">能量 0</div>
+        <div class="hud-note hidden" id="hudNote">自訂參數・不計紀錄</div>
       </div>
 
       <div class="hud-actions">
@@ -760,6 +813,9 @@
     <!-- 每 100 公尺里程碑提示 -->
     <div class="milestone-banner" id="milestoneBanner">100 公尺</div>
 
+    <!-- 新手引導 -->
+    <div class="tutorial-hint hidden" id="tutorialHint" role="status">前方有尖刺！<br />點一下畫面切換磁極</div>
+
     <!-- 底部中央大型磁極按鈕（N 藍 / S 紅） -->
     <div class="bottom-controls">
       <button class="polarity-btn pole-n" id="btnPolarity">N</button>
@@ -848,6 +904,7 @@
         <div class="new-record-badge hidden" id="newRecordBadge">新紀錄！</div>
         <div class="end-distance-big" id="endDistance">0 公尺</div>
         <div class="end-best-text" id="endBest">最高 0 公尺</div>
+        <div class="end-energy-text" id="endEnergy">能量 0</div>
 
         <!-- 再玩一次鈕與無文字首頁、入口網圖示並排 -->
         <div class="modal-primary-row">
@@ -912,7 +969,15 @@
       INPUT_BUFFER_TIME: 0.14,        // 提前按鍵緩衝時間（秒）
 
       MIN_LOOKAHEAD_UNITS: 540,       // 球前方至少保留的世界可視預判距離
-      STORAGE_KEY: 'magroll_best_meters_zh_v4' // 舊版單一紀錄鍵；各難度紀錄以此加上後綴
+      STORAGE_KEY: 'magroll_best_meters_zh_v4', // 舊版單一紀錄鍵；各難度紀錄以此加上後綴
+      PREFS_KEY: 'magroll_prefs_v1',
+
+      RESTART_GUARD_MS: 600,          // 結算畫面防誤觸時間
+      TUTORIAL_LEAD: 110,             // 新手引導：距尖刺多遠時暫停提示
+      ORB_CHANCE: 0.7,                // 每組地形出現能量球的機率
+      ORB_POINTS: 10,
+      DODGE_POINTS: 5,                // 通過一個障礙的加分
+      MAX_MULTIPLIER: 5
     };
 
     const DIFFICULTY_PRESETS = {
@@ -966,7 +1031,7 @@
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx) this.ctx = new AudioCtx();
           }
-          if (this.ctx && this.ctx.state === 'suspended') {
+          if (this.ctx && this.ctx.state !== 'running') {
             this.ctx.resume();
           }
         } catch (err) {}
@@ -1105,6 +1170,28 @@
         } catch (err) {}
       }
 
+      playOrb() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
+
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } catch (err) {}
+      }
+
       playCrash() {
         if (this.muted) return;
         this.unlock();
@@ -1180,6 +1267,10 @@
     const endBest = document.getElementById('endBest');
     const btnRestart = document.getElementById('btnRestart');
     const btnEndHome = document.getElementById('btnEndHome');
+    const hudEnergy = document.getElementById('hudEnergy');
+    const hudNote = document.getElementById('hudNote');
+    const endEnergy = document.getElementById('endEnergy');
+    const tutorialHint = document.getElementById('tutorialHint');
 
     const tuning = {
       dynamicWidth: true,
@@ -1214,6 +1305,29 @@
       } catch (err) {}
     }
 
+    // 玩家偏好（難度、靜音、是否完成新手引導）
+    function loadPrefs() {
+      const prefs = { difficulty: 'NORMAL', muted: false, tutorialDone: false };
+      try {
+        const saved = JSON.parse(localStorage.getItem(CONFIG.PREFS_KEY)) || {};
+        if (Object.prototype.hasOwnProperty.call(DIFFICULTY_PRESETS, saved.difficulty)) {
+          prefs.difficulty = saved.difficulty;
+        }
+        prefs.muted = saved.muted === true;
+        prefs.tutorialDone = saved.tutorialDone === true;
+      } catch (err) {}
+      return prefs;
+    }
+
+    const prefs = loadPrefs();
+    sound.muted = prefs.muted;
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(CONFIG.PREFS_KEY, JSON.stringify(prefs));
+      } catch (err) {}
+    }
+
     const state = {
       status: 'START', // 'START' | 'PLAYING' | 'GAMEOVER'
       difficulty: 'NORMAL', // 'EASY' | 'NORMAL' | 'HARD'
@@ -1234,6 +1348,18 @@
       shakeTimer: 0,
       shakeIntensity: 0,
       outcomeText: '撞毀',
+
+      runStartBest: 0,        // 本局開始時的紀錄（標線與「新紀錄」判斷用）
+      runCustom: false,       // 本局是否用過自訂參數
+      recordAnnounced: false,
+      gameOverAt: 0,
+      energy: 0,
+      combo: 0,
+      maxCombo: 0,
+      orbs: [],
+      tutorial: false,
+      tutorialSpike: null,
+      tutorialWaiting: false,
 
       generatedEndX: -300,
       generatedEndY: 0,
@@ -1420,6 +1546,15 @@
       // 第一段為平順起步安全區（預設下藍 N、上紅 S，開局藍色 N 球穩穩貼在藍軌滾動）
       if (pIdx === 1) {
         appendTrackConnected(520, 'DOWN', 'STANDARD', 'N', 'S');
+        return;
+      }
+
+      // 新手引導：第二段固定為單一底部尖刺
+      if (pIdx === 2 && state.tutorial) {
+        const seg = appendTrackConnected(450, 'DOWN', 'STANDARD', 'N', 'S');
+        const spike = { type: 'SPIKE', side: 'BOTTOM', x1: seg.x1 + 170, x2: seg.x1 + 280, height: 28 };
+        state.obstacles.push(spike);
+        state.tutorialSpike = spike;
         return;
       }
 
@@ -1611,7 +1746,105 @@
     function ensureAheadGenerated() {
       const targetAheadX = state.cameraX + 1650;
       while (state.generatedEndX < targetAheadX) {
+        const firstNew = state.segments.length;
         generateNextPattern();
+        placeOrb(state.segments.slice(firstNew));
+      }
+    }
+
+    // 能量球：放在避開尖刺與強磁的位置（下軌、上軌或半空）
+    function placeOrb(newSegs) {
+      if (state.patternCount <= 2 || Math.random() > CONFIG.ORB_CHANCE) return;
+      const candidates = newSegs.filter((s) => s.bottomPol !== 'NONE');
+      if (!candidates.length) return;
+
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const seg = candidates[Math.floor(Math.random() * candidates.length)];
+        const x = seg.x1 + 40 + Math.random() * Math.max(1, seg.x2 - seg.x1 - 80);
+        const blocked =
+          state.obstacles.some((o) => x > o.x1 - 90 && x < o.x2 + 90) ||
+          state.magnets.some((m) => Math.abs(x - m.x) < m.pullR);
+        if (blocked) continue;
+        const roll = Math.random();
+        const lane = roll < 0.4 ? 'BOTTOM' : roll < 0.75 ? 'TOP' : 'MID';
+        state.orbs.push({ x, lane, taken: false, missed: false });
+        return;
+      }
+    }
+
+    function getOrbY(orb, seg) {
+      const gap = CONFIG.BALL_RADIUS + 4;
+      if (orb.lane === 'BOTTOM') return getSegBotYAt(seg, orb.x) - gap;
+      if (orb.lane === 'TOP') return getSegTopYAt(seg, orb.x) + gap;
+      return getSegBotYAt(seg, orb.x) - getSegEffWidthAt(seg, orb.x) * 0.5;
+    }
+
+    function getMultiplier() {
+      return Math.min(CONFIG.MAX_MULTIPLIER, 1 + Math.floor(state.combo / 3));
+    }
+
+    function updateEnergyHUD() {
+      const mult = getMultiplier();
+      hudEnergy.textContent = `能量 ${state.energy}${mult > 1 ? ` ×${mult}` : ''}`;
+    }
+
+    function updateScoring() {
+      const b = state.ball;
+
+      for (let i = 0; i < state.orbs.length; i++) {
+        const orb = state.orbs[i];
+        if (orb.taken || orb.missed) continue;
+        const seg = getSegmentAt(orb.x);
+        if (!seg) continue;
+        const orbY = getOrbY(orb, seg);
+        if (Math.hypot(orb.x - b.x, orbY - b.y) < b.r + 14) {
+          orb.taken = true;
+          state.combo += 1;
+          state.maxCombo = Math.max(state.maxCombo, state.combo);
+          state.energy += CONFIG.ORB_POINTS * getMultiplier();
+          updateEnergyHUD();
+          sound.playOrb();
+          spawnParticles(orb.x, orbY, '#fde047', 10, 0.8);
+        } else if (orb.x < b.x - b.r - 30) {
+          orb.missed = true;     // 漏接：連擊歸零
+          state.combo = 0;
+          updateEnergyHUD();
+        }
+      }
+
+      for (let i = 0; i < state.obstacles.length; i++) {
+        const obs = state.obstacles[i];
+        if (!obs.passed && b.x - b.r > obs.x2) {
+          obs.passed = true;
+          state.energy += CONFIG.DODGE_POINTS;
+          updateEnergyHUD();
+        }
+      }
+    }
+
+    // ---------- 紀錄 ----------
+    function isCustomTuning() {
+      const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.NORMAL;
+      return (
+        !tuning.dynamicWidth ||
+        tuning.widthMult !== 1 ||
+        tuning.magStrength !== 1 ||
+        tuning.fixedTrackPolarity !== preset.fixedColors
+      );
+    }
+
+    function updateCustomNote() {
+      const custom = state.status === 'PLAYING' ? state.runCustom : isCustomTuning();
+      hudNote.classList.toggle('hidden', !custom);
+    }
+
+    // 將目前距離寫入該難度紀錄（結束、重來、回首頁、切到背景時皆呼叫）
+    function commitRecord() {
+      if (state.status !== 'PLAYING' || state.runCustom) return;
+      if (state.distanceMeters > state.bestByDiff[state.difficulty]) {
+        state.bestByDiff[state.difficulty] = state.distanceMeters;
+        saveBestMeters(state.difficulty, state.distanceMeters);
+        updateBestHUD();
       }
     }
 
@@ -1705,25 +1938,36 @@
       tuning.fixedTrackPolarity = preset.fixedColors;
       syncTrackColorModeUI();
       updateBestHUD();
+      prefs.difficulty = diffKey;
 
       if (!silent) {
+        savePrefs();
         sound.playSwitch(diffKey === 'EASY' ? 'N' : 'S');
       }
 
       if (state.status === 'START') {
         resetWorld();
       }
+      updateCustomNote();
     }
 
-    function showMilestone(meters) {
-      milestoneBanner.textContent = `${meters} 公尺`;
+    function showBanner(text) {
+      milestoneBanner.textContent = text;
       milestoneBanner.classList.add('show');
       state.milestoneTimer = 1.6;
       sound.playMilestone();
     }
 
+    function showMilestone(meters) {
+      showBanner(`${meters} 公尺`);
+    }
+
     function switchPolarity() {
       const b = state.ball;
+      if (state.tutorialWaiting) {
+        state.tutorialWaiting = false;
+        tutorialHint.classList.add('hidden');
+      }
       b.polarity = b.polarity === 'N' ? 'S' : 'N';
       updatePolarityButtonUI();
       sound.playSwitch(b.polarity);
@@ -1800,6 +2044,16 @@
       state.obstacles = [];
       state.magnets = [];
       state.particles = [];
+      state.orbs = [];
+      state.energy = 0;
+      state.combo = 0;
+      state.maxCombo = 0;
+      state.recordAnnounced = false;
+      state.runStartBest = state.bestByDiff[state.difficulty];
+      state.tutorialSpike = null;
+      state.tutorialWaiting = false;
+      tutorialHint.classList.add('hidden');
+      updateEnergyHUD();
       state.shockwaves = [];
       state.bgLines = [];
 
@@ -1849,8 +2103,13 @@
 
     function startGame() {
       sound.unlock();
+      commitRecord();          // 中途重來也保留成績
+      state.tutorial = state.difficulty === 'EASY' && !prefs.tutorialDone;
       resetWorld();
       state.status = 'PLAYING';
+      state.runCustom = isCustomTuning();
+      hudEnergy.classList.remove('hidden');
+      updateCustomNote();
       state.paused = false;
       state.pausedBySettings = false;
       startScreen.classList.add('hidden');
@@ -1863,8 +2122,12 @@
     }
 
     function goToHome() {
-      resetWorld();
+      commitRecord();          // 中途回首頁也保留成績
+      state.tutorial = false;
       state.status = 'START';
+      resetWorld();
+      hudEnergy.classList.add('hidden');
+      updateCustomNote();
       state.paused = false;
       state.pausedBySettings = false;
       startScreen.classList.remove('hidden');
@@ -1878,7 +2141,11 @@
 
     function triggerGameOver(outcomeText = '撞毀') {
       if (state.status === 'GAMEOVER') return;
+      const isNewRecord = !state.runCustom && state.distanceMeters > state.runStartBest;
+      commitRecord();
       state.status = 'GAMEOVER';
+      state.gameOverAt = performance.now();
+      tutorialHint.classList.add('hidden');
       state.paused = false;
       state.pausedBySettings = false;
       state.outcomeText = outcomeText;
@@ -1889,17 +2156,12 @@
       spawnParticles(state.ball.x, state.ball.y, getPolarityColor(state.ball.polarity), 26, 1.5);
       spawnShockwave(state.ball.x, state.ball.y, '#ffffff', 120);
 
-      const isNewRecord = state.distanceMeters > state.bestByDiff[state.difficulty];
-      if (isNewRecord) {
-        state.bestByDiff[state.difficulty] = state.distanceMeters;
-        saveBestMeters(state.difficulty, state.distanceMeters);
-        updateBestHUD();
-      }
-
       endOutcomeTitle.textContent = outcomeText;
       endDistance.textContent = `${state.distanceMeters} 公尺`;
       endBest.textContent = `最高 ${state.bestByDiff[state.difficulty]} 公尺`;
-      newRecordBadge.classList.toggle('hidden', !isNewRecord || state.distanceMeters === 0);
+      if (state.runCustom) endBest.textContent += '（自訂參數不計紀錄）';
+      endEnergy.textContent = `能量 ${state.energy}・最高連擊 ${state.maxCombo}`;
+      newRecordBadge.classList.toggle('hidden', !isNewRecord);
 
       pauseScreen.classList.add('hidden');
       gameOverScreen.classList.remove('hidden');
@@ -1910,8 +2172,13 @@
     // 8. 物理與狀態主更新迴圈
     // ============================================================================
     function update(dt) {
-      if (state.status === 'PLAYING' && state.paused) {
-        return;
+      if (state.status === 'PLAYING') {
+        if (state.paused) return;
+        if (isCustomTuning() && !state.runCustom) {
+          state.runCustom = true;
+          updateCustomNote();
+        }
+        if (state.tutorialWaiting) return;
       }
 
       state.time += dt;
@@ -1958,6 +2225,7 @@
           while (state.segments.length > 0 && state.segments[0].x2 < pruneLimit) state.segments.shift();
           while (state.obstacles.length > 0 && state.obstacles[0].x2 < pruneLimit) state.obstacles.shift();
           while (state.magnets.length > 0 && state.magnets[0].x + state.magnets[0].fieldR < pruneLimit) state.magnets.shift();
+          while (state.orbs.length > 0 && state.orbs[0].x < pruneLimit) state.orbs.shift();
         }
         return;
       }
@@ -2029,6 +2297,10 @@
             showMilestone(state.nextMilestone);
             state.nextMilestone += 100;
           }
+          if (!state.recordAnnounced && !state.runCustom && state.runStartBest > 0 && curMeters > state.runStartBest) {
+            state.recordAnnounced = true;
+            showBanner('突破紀錄！');
+          }
         }
       }
 
@@ -2037,6 +2309,8 @@
       while (state.segments.length > 0 && state.segments[0].x2 < pruneLimit) state.segments.shift();
       while (state.obstacles.length > 0 && state.obstacles[0].x2 < pruneLimit) state.obstacles.shift();
       while (state.magnets.length > 0 && state.magnets[0].x + state.magnets[0].fieldR < pruneLimit) state.magnets.shift();
+
+      while (state.orbs.length > 0 && state.orbs[0].x < pruneLimit) state.orbs.shift();
 
       b.trail.push({ x: b.x, y: b.y, polarity: b.polarity });
       if (b.trail.length > 14) b.trail.shift();
@@ -2266,6 +2540,24 @@
               triggerGameOver('撞毀');
               return;
             }
+          }
+        }
+      }
+
+      updateScoring();
+
+      // 新手引導：接近第一個尖刺時暫停，等玩家點擊
+      const spike = state.tutorialSpike;
+      if (spike) {
+        if (b.x > spike.x2 + b.r) {
+          state.tutorialSpike = null;
+          prefs.tutorialDone = true;
+          savePrefs();
+        } else if (!spike.prompted && b.x >= spike.x1 - CONFIG.TUTORIAL_LEAD) {
+          spike.prompted = true;
+          if (b.attached === 'BOTTOM') {
+            state.tutorialWaiting = true;
+            tutorialHint.classList.remove('hidden');
           }
         }
       }
@@ -2670,6 +2962,62 @@
       }
     }
 
+    function drawRecordLine() {
+      if (state.status === 'START' || state.runStartBest <= 0) return;
+      // +1：超過紀錄公尺數的位置
+      const x = (state.runStartBest + 1) * CONFIG.PIXELS_PER_METER;
+      const seg = getSegmentAt(x);
+      if (!seg) return;
+      const top = worldToScreen(x, getSegTopYAt(seg, x));
+      const bot = worldToScreen(x, getSegBotYAt(seg, x));
+      if (top.x < -80 || top.x > viewWidth + 80) return;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(bot.x, bot.y);
+      ctx.setLineDash([9 * viewScale, 7 * viewScale]);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3 * viewScale;
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.font = `900 ${Math.round(13 * viewScale)}px sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`紀錄 ${state.runStartBest} 公尺`, top.x + 8 * viewScale, top.y + (bot.y - top.y) * 0.28);
+      ctx.restore();
+    }
+
+    function drawOrbs() {
+      if (state.status === 'START') return;
+      for (let i = 0; i < state.orbs.length; i++) {
+        const orb = state.orbs[i];
+        if (orb.taken) continue;
+        const seg = getSegmentAt(orb.x);
+        if (!seg) continue;
+        const p = worldToScreen(orb.x, getOrbY(orb, seg));
+        if (p.x < -40 || p.x > viewWidth + 40) continue;
+        const r = (8 + Math.sin(state.time * 6 + orb.x) * 1.2) * viewScale;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 1.9, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.2)';
+        ctx.fill();
+        // 菱形，與球體及強磁的圓形區隔
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - r * 1.25);
+        ctx.lineTo(p.x + r, p.y);
+        ctx.lineTo(p.x, p.y + r * 1.25);
+        ctx.lineTo(p.x - r, p.y);
+        ctx.closePath();
+        ctx.fillStyle = '#fde047';
+        ctx.fill();
+        ctx.strokeStyle = '#fffbeb';
+        ctx.lineWidth = 1.5 * viewScale;
+        ctx.stroke();
+      }
+    }
+
     function drawBall() {
       const b = state.ball;
       const isN = b.polarity === 'N';
@@ -2805,6 +3153,8 @@
       drawMagneticFieldLines();
       drawObstacles();
       drawStrongMagnets();
+      drawRecordLine();
+      drawOrbs();
       drawBall();
       drawEffects();
 
@@ -2814,6 +3164,27 @@
     // ============================================================================
     // 10. 輸入與介面控制綁定
     // ============================================================================
+    // 剛結束時忽略重開／離開操作，避免連按跳過結算畫面
+    function isRestartGuarded() {
+      return state.status === 'GAMEOVER' && performance.now() - state.gameOverAt < CONFIG.RESTART_GUARD_MS;
+    }
+
+    function autoPause() {
+      if (state.status !== 'PLAYING') return;
+      commitRecord();
+      tuningPanel.classList.add('hidden');
+      settingsBackdrop.classList.add('hidden');
+      btnTuning.classList.remove('active');
+      state.pausedBySettings = false;
+      setPaused(true);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) autoPause();
+    });
+    window.addEventListener('blur', autoPause);
+    window.addEventListener('pagehide', autoPause);
+
     btnPolarity.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -2835,7 +3206,7 @@
         if (e.repeat) return;
         if (state.status === 'PLAYING' && !state.paused) {
           switchPolarity();
-        } else if (state.status === 'START' || state.status === 'GAMEOVER') {
+        } else if (state.status === 'START' || (state.status === 'GAMEOVER' && !isRestartGuarded())) {
           startGame();
         }
       } else if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -2861,6 +3232,7 @@
 
     btnRestart.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (isRestartGuarded()) return;
       startGame();
     });
 
@@ -2886,6 +3258,7 @@
     });
 
     function openTuningPanel() {
+      commitRecord();          // 調整參數前先保存目前成績
       tuningPanel.classList.remove('hidden');
       settingsBackdrop.classList.remove('hidden');
       btnTuning.classList.add('active');
@@ -2933,6 +3306,7 @@
 
     btnEndHome.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (isRestartGuarded()) return;
       goToHome();
     });
 
@@ -2944,6 +3318,8 @@
 
     function toggleMute() {
       sound.muted = !sound.muted;
+      prefs.muted = sound.muted;
+      savePrefs();
       syncMuteButtonsUI();
     }
 
@@ -2961,6 +3337,7 @@
       e.stopPropagation();
       tuning.dynamicWidth = !tuning.dynamicWidth;
       btnWidthMode.textContent = tuning.dynamicWidth ? '動態寬度' : '固定寬度';
+      updateCustomNote();
     });
 
     // 設定 1：預設同色相吸，可切換「同色相吸 / 異色相吸」
@@ -2984,6 +3361,7 @@
       e.stopPropagation();
       tuning.fixedTrackPolarity = !tuning.fixedTrackPolarity;
       syncTrackColorModeUI();
+      updateCustomNote();
     });
 
     sliderWidth.addEventListener('input', () => {
@@ -3014,7 +3392,12 @@
       valWidthMult.textContent = '1.00';
       valMagStrength.textContent = '1.00';
       updateRuleTagsUI();
+      updateCustomNote();
     });
+
+    // 首頁調整參數時即時更新「不計紀錄」提示（遊戲中由 update 判斷）
+    tuningPanel.addEventListener('click', updateCustomNote);
+    tuningPanel.addEventListener('input', updateCustomNote);
 
     // ============================================================================
     // 11. 主迴圈啟動
@@ -3036,7 +3419,7 @@
       syncMuteButtonsUI();
       updateRuleTagsUI();
       updateHudButtonsVisibility();
-      applyDifficulty('NORMAL', true);
+      applyDifficulty(prefs.difficulty, true);
       resetWorld();
       requestAnimationFrame(gameLoop);
     });
