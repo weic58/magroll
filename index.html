@@ -4,17 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>磁力滾球</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Magroll" />
   <style>
     /* ==========================================================================
-       全域樣式與手機直向／橫向自適應版面
+       全域樣式與手機直向／橫向自適應版面（N 藍 / S 紅）
        ========================================================================== */
     :root {
-      --n-color: #ff3355;
-      --n-dark: #9f1239;
-      --n-glow: rgba(255, 51, 85, 0.6);
-      --s-color: #00aaff;
-      --s-dark: #0369a1;
-      --s-glow: rgba(0, 170, 255, 0.6);
+      --n-color: #00aaff;
+      --n-dark: #0369a1;
+      --n-glow: rgba(0, 170, 255, 0.6);
+      --s-color: #ff3355;
+      --s-dark: #9f1239;
+      --s-glow: rgba(255, 51, 85, 0.6);
       --bg-dark: #070b14;
       --panel-bg: rgba(15, 23, 42, 0.86);
       --panel-border: rgba(148, 163, 184, 0.28);
@@ -56,7 +59,7 @@
       touch-action: none;
     }
 
-    /* 頂部資訊與功能列（預留手機安全邊距） */
+    /* 頂部資訊與功能列（層級高於一般彈窗，確保暫停與首頁皆可直接開啟設定與音量） */
     .hud-top {
       position: absolute;
       top: calc(14px + env(safe-area-inset-top, 0px));
@@ -67,7 +70,7 @@
       align-items: flex-start;
       gap: 8px;
       pointer-events: none;
-      z-index: 10;
+      z-index: 24;
     }
 
     .distance-box {
@@ -144,21 +147,21 @@
       background: linear-gradient(160deg, rgba(14, 116, 144, 0.65), rgba(15, 23, 42, 0.95));
       box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.2);
       position: relative;
-      z-index: 26;
+      z-index: 28;
     }
 
     .icon-btn.hidden {
       display: none;
     }
 
-    /* 開啟設定時的背景壓暗遮罩 */
+    /* 開啟設定時的背景壓暗遮罩（可覆蓋遊戲或暫停畫面） */
     .settings-backdrop {
       position: absolute;
       inset: 0;
-      background: rgba(4, 8, 18, 0.56);
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
-      z-index: 22;
+      background: rgba(4, 8, 18, 0.62);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      z-index: 23;
       transition: opacity 0.2s ease;
     }
 
@@ -173,14 +176,14 @@
       top: calc(76px + env(safe-area-inset-top, 0px));
       right: calc(14px + env(safe-area-inset-right, 0px));
       width: min(312px, calc(100vw - 28px));
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.96);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(56, 189, 248, 0.42);
+      border: 1px solid rgba(56, 189, 248, 0.45);
       border-radius: 20px;
       padding: 16px;
-      z-index: 25;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.68);
+      z-index: 27;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
 
@@ -313,7 +316,7 @@
       transform: translate(-50%, 0) scale(1);
     }
 
-    /* 底部中央單字磁極切換大按鈕（N / S） */
+    /* 底部中央單字磁極切換大按鈕（N 藍 / S 紅） */
     .bottom-controls {
       position: absolute;
       bottom: calc(20px + env(safe-area-inset-bottom, 0px));
@@ -342,12 +345,12 @@
     }
 
     .polarity-btn.pole-n {
-      background: radial-gradient(circle at 32% 28%, #ff758f, #ff3355 55%, #9f1239 100%);
+      background: radial-gradient(circle at 32% 28%, #7dd3fc, #00aaff 55%, #0369a1 100%);
       box-shadow: 0 10px 30px var(--n-glow), inset 0 3px 6px rgba(255, 255, 255, 0.5);
     }
 
     .polarity-btn.pole-s {
-      background: radial-gradient(circle at 32% 28%, #7dd3fc, #00aaff 55%, #0369a1 100%);
+      background: radial-gradient(circle at 32% 28%, #ff758f, #ff3355 55%, #9f1239 100%);
       box-shadow: 0 10px 30px var(--s-glow), inset 0 3px 6px rgba(255, 255, 255, 0.5);
     }
 
@@ -393,7 +396,7 @@
       font-size: clamp(34px, 8vw, 42px);
       font-weight: 900;
       letter-spacing: 0.08em;
-      background: linear-gradient(90deg, #ff4d6d, #f8fafc 50%, #38bdf8);
+      background: linear-gradient(90deg, #38bdf8, #f8fafc 50%, #ff4d6d);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
@@ -442,6 +445,49 @@
       background: #64748b;
     }
 
+    /* 首頁星等難度選擇列（純星等圖示，按鈕不寫字） */
+    .difficulty-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .star-btn {
+      flex: 1;
+      height: 50px;
+      border-radius: 16px;
+      background: rgba(30, 41, 59, 0.72);
+      border: 1.5px solid rgba(148, 163, 184, 0.24);
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    }
+
+    .star-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+      stroke: none;
+      pointer-events: none;
+    }
+
+    .star-btn:active {
+      transform: scale(0.93);
+    }
+
+    .star-btn.active {
+      background: linear-gradient(160deg, rgba(245, 158, 11, 0.24), rgba(30, 41, 59, 0.95));
+      border-color: rgba(251, 191, 36, 0.85);
+      color: #fbbf24;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.16);
+    }
+
     .record-pill {
       font-size: 15px;
       font-weight: 800;
@@ -468,7 +514,7 @@
       font-weight: 900;
       letter-spacing: 0.08em;
       color: #ffffff;
-      background: linear-gradient(135deg, #ff3355 0%, #6366f1 50%, #00aaff 100%);
+      background: linear-gradient(135deg, #00aaff 0%, #6366f1 50%, #ff3355 100%);
       box-shadow: 0 12px 28px rgba(99, 102, 241, 0.45);
       cursor: pointer;
       display: flex;
@@ -677,10 +723,10 @@
         </div>
       </div>
 
-      <!-- 設定 1：切換同極相吸 / 異極相吸 -->
+      <!-- 設定 1：預設同色相吸，可切換異色相吸 -->
       <div class="tuning-switch-row">
         <span>磁力規則</span>
-        <button class="mini-btn" id="btnRuleMode">異極相吸</button>
+        <button class="mini-btn alt-active" id="btnRuleMode">同色相吸</button>
       </div>
 
       <!-- 設定 2：切換上下軌道極性固定（上紅下藍） / 隨機變換 -->
@@ -714,7 +760,7 @@
     <!-- 每 100 公尺里程碑提示 -->
     <div class="milestone-banner" id="milestoneBanner">100 公尺</div>
 
-    <!-- 底部中央大型磁極按鈕（只顯示 N 或 S） -->
+    <!-- 底部中央大型磁極按鈕（N 藍 / S 紅） -->
     <div class="bottom-controls">
       <button class="polarity-btn pole-n" id="btnPolarity">N</button>
     </div>
@@ -725,9 +771,25 @@
         <h1 class="game-title">磁力滾球</h1>
 
         <div class="rule-tags">
-          <span class="rule-tag" id="tagAttractRule"><span class="tag-dot-n"></span><span class="tag-dot-s"></span>異極相吸</span>
-          <span class="rule-tag" id="tagRepelRule">同極彈跳</span>
+          <span class="rule-tag" id="tagAttractRule"><span class="tag-dot-n"></span><span class="tag-dot-s"></span>同色相吸</span>
+          <span class="rule-tag" id="tagRepelRule">異色彈跳</span>
           <span class="rule-tag"><span class="tag-dot-gray"></span>灰軌無磁</span>
+        </div>
+
+        <!-- 星等難度選擇列（一星簡單／二星普通／三星困難，純圖示不寫字） -->
+        <div class="difficulty-row" id="difficultyRow">
+          <button class="star-btn" data-diff="EASY" aria-label="一星難度">
+            <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 17.3l-5.8 3.07 1.1-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg>
+          </button>
+          <button class="star-btn active" data-diff="NORMAL" aria-label="二星難度">
+            <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 17.3l-5.8 3.07 1.1-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 17.3l-5.8 3.07 1.1-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg>
+          </button>
+          <button class="star-btn" data-diff="HARD" aria-label="三星難度">
+            <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 17.3l-5.8 3.07 1.1-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 17.3l-5.8 3.07 1.1-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 17.3l-5.8 3.07 1.1-6.47-4.7-4.58 6.5-.94L12 2.5z"/></svg>
+          </button>
         </div>
 
         <div class="record-pill hidden" id="startBestPill">最高 0 公尺</div>
@@ -815,35 +877,30 @@
     /**
      * ============================================================================
      * 《磁力滾球》手機最佳化 2.5D 多坡度物理引擎
-     * 核心機制：
-     * 1. 多坡度連續軌道（下坡 / 平坦 / 上坡）：
-     *    - 下坡：重力自然助推加速。
-     *    - 平坦：穩定高速巡航。
-     *    - 上坡：重力會拉住未吸附的球體使其減速，必須吸附在上下磁力軌道上才能藉由
-     *      磁力牽引穩健爬升。
-     * 2. 可切換磁力規則與軌道配置：
-     *    - 設定可切換「異極相吸 / 同極相吸」以及「隨機變換 / 上紅下藍固定」。
-     * 3. 距離衰減磁力場 ＋ 灰黑色無磁軌道 ＋ 強力磁鐵核心。
+     * 核心配置：
+     * 1. N 極（藍色 #00aaff）/ S 極（紅色 #ff3355），預設「同色相吸、異色彈跳」。
+     * 2. 三種星等難度：
+     *    - ★（簡單）：上下顏色固定（上紅下藍）、障礙少、灰色無磁路多、平穩慢速。
+     *    - ★★（普通）：上下顏色不固定、障礙中等、溫和速度。
+     *    - ★★★（困難）：上下顏色不固定、隨距離逐漸加速、高密度多元障礙。
+     * 3. 暫停時亦可直接點擊右上角設定齒輪進入設定面板。
      * ============================================================================
      */
 
     // ============================================================================
-    // 1. 物理與遊戲參數設定
+    // 1. 物理與星等難度參數設定
     // ============================================================================
     const CONFIG = {
       SLOPE_DOWN_DEG: 8.2,            // 下坡傾斜角（度）
       SLOPE_FLAT_DEG: 0.0,            // 平坦水平角（度）
       SLOPE_UP_DEG: -6.8,             // 上坡仰角（度，需靠磁力牽引爬升）
 
-      GRAVITY: 1415,                  // 重力加速度
-      BASE_SPEED: 365,                // 初始滾動速度
-      MAX_SPEED: 810,                 // 最大滾動速度
-      SPEED_ACCEL_PER_METER: 0.55,    // 每公尺速度成長量
+      GRAVITY: 1380,                  // 重力加速度
       PIXELS_PER_METER: 28,           // 像素與公尺換算比例
 
       BALL_RADIUS: 18,                // 磁力球半徑
-      REPEL_IMPULSE: 635,             // 相斥彈跳初速
-      MAG_MAX_ACCEL: 2520,            // 零距離貼近時的最大磁力加速度
+      REPEL_IMPULSE: 625,             // 相斥彈跳初速
+      MAG_MAX_ACCEL: 2480,            // 零距離貼近時的最大磁力加速度
       MAG_FALLOFF_DIST: 142,          // 磁力平方反比衰減特徵距離
       MAG_PULL_RANGE: 420,            // 磁力感應與張力線顯示距離
 
@@ -851,16 +908,47 @@
       WIDTH_NARROW: 172,              // 窄軌上下軌道間距（高速切換）
       WIDTH_WIDE: 405,                // 寬軌上下軌道間距（吸上去但沒吸到又掉落）
 
-      COYOTE_TIME: 0.11,              // 離軌寬容時間（秒）
+      COYOTE_TIME: 0.12,              // 離軌寬容時間（秒）
       INPUT_BUFFER_TIME: 0.14,        // 提前按鍵緩衝時間（秒）
 
       MIN_LOOKAHEAD_UNITS: 540,       // 球前方至少保留的世界可視預判距離
-      STORAGE_KEY: 'magroll_best_meters_zh_v3'
+      STORAGE_KEY: 'magroll_best_meters_zh_v4'
+    };
+
+    const DIFFICULTY_PRESETS = {
+      EASY: {
+        baseSpeed: 245,               // 較慢的平穩初始速度
+        maxSpeed: 285,
+        accelPerMeter: 0.06,          // 幾乎不加速，保持從容節奏
+        fixedColors: true,            // 上下顏色固定（上紅 S、下藍 N）
+        obstacleChance: 0.42,         // 障礙少
+        grayTrackWeight: 0.34         // 灰色無磁路多
+      },
+      NORMAL: {
+        baseSpeed: 275,               // 放慢的初始速度
+        maxSpeed: 435,
+        accelPerMeter: 0.24,          // 溫和微幅成長
+        fixedColors: false,           // 上下顏色隨機變換
+        obstacleChance: 0.72,         // 障礙中
+        grayTrackWeight: 0.16
+      },
+      HARD: {
+        baseSpeed: 300,               // 放慢的初始速度，隨距離逐漸加速
+        maxSpeed: 740,
+        accelPerMeter: 0.56,          // 明顯逐漸加速
+        fixedColors: false,           // 上下顏色隨機變換
+        obstacleChance: 1.0,          // 完整高密度障礙
+        grayTrackWeight: 0.15
+      }
     };
 
     const RAD_DOWN = (CONFIG.SLOPE_DOWN_DEG * Math.PI) / 180;
     const RAD_FLAT = 0;
     const RAD_UP = (CONFIG.SLOPE_UP_DEG * Math.PI) / 180;
+
+    function getPolarityColor(pol) {
+      return pol === 'N' ? '#00aaff' : '#ff3355';
+    }
 
     // ============================================================================
     // 2. Web Audio 音效合成系統
@@ -1074,6 +1162,8 @@
     const startScreen = document.getElementById('startScreen');
     const tagAttractRule = document.getElementById('tagAttractRule');
     const tagRepelRule = document.getElementById('tagRepelRule');
+    const difficultyRow = document.getElementById('difficultyRow');
+    const starBtns = difficultyRow.querySelectorAll('.star-btn');
     const startBestPill = document.getElementById('startBestPill');
     const btnStart = document.getElementById('btnStart');
 
@@ -1092,8 +1182,8 @@
 
     const tuning = {
       dynamicWidth: true,
-      sameColorAttracts: false,
-      fixedTrackPolarity: false,
+      sameColorAttracts: true,        // 預設同色相吸
+      fixedTrackPolarity: false,      // 依星等難度自動設定（一星固定上紅下藍）
       widthMult: 1.0,
       magStrength: 1.0
     };
@@ -1116,12 +1206,13 @@
 
     const state = {
       status: 'START', // 'START' | 'PLAYING' | 'GAMEOVER'
+      difficulty: 'NORMAL', // 'EASY' | 'NORMAL' | 'HARD'
       paused: false,
       pausedBySettings: false,
       time: 0,
       cameraX: 0,
       cameraY: 0,
-      speed: CONFIG.BASE_SPEED,
+      speed: DIFFICULTY_PRESETS.NORMAL.baseSpeed,
       distanceMeters: 0,
       bestMeters: loadBestMeters(),
       nextMilestone: 100,
@@ -1184,7 +1275,6 @@
 
       const isPortrait = viewHeight >= viewWidth;
       if (isPortrait) {
-        // 手機直向：放大中間主賽道並減少上下過多留白，同時保留充足前方預判視野
         anchorScreenX = viewWidth * 0.20;
         anchorScreenY = viewHeight * 0.48;
         const heightScale = viewHeight / 620;
@@ -1211,7 +1301,7 @@
     }
 
     // ============================================================================
-    // 5. 磁極互動規則與連續多坡度賽道生成
+    // 5. 磁極互動規則與連續多坡度賽道生成（支援一星/二星/三星難度配置）
     // ============================================================================
     function isAttracting(ballPol, targetPol) {
       if (targetPol !== 'N' && targetPol !== 'S') return false;
@@ -1277,8 +1367,9 @@
       let finalBotPol = bottomPol;
       let finalTopPol = topPol;
       if (tuning.fixedTrackPolarity && bottomPol !== 'NONE' && topPol !== 'NONE') {
-        finalTopPol = 'N';
-        finalBotPol = 'S';
+        // 固定極性：上紅（S 極）、下藍（N 極）
+        finalTopPol = 'S';
+        finalBotPol = 'N';
       }
 
       const x1 = state.generatedEndX;
@@ -1309,126 +1400,184 @@
     function generateNextPattern() {
       state.patternCount += 1;
       const pIdx = state.patternCount;
-      const difficulty = Math.min(1, state.distanceMeters / 600);
+      const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.NORMAL;
+      const difficultyScale = Math.min(1, state.distanceMeters / 600);
 
-      // 前兩段作為平順起步安全區
+      // 第一段為平順起步安全區（預設下藍 N、上紅 S，開局藍色 N 球穩穩貼在藍軌滾動）
       if (pIdx === 1) {
-        appendTrackConnected(520, 'DOWN', 'STANDARD', 'S', 'N');
+        appendTrackConnected(520, 'DOWN', 'STANDARD', 'N', 'S');
         return;
       }
 
+      const hasObstacle = Math.random() < preset.obstacleChance;
       const roll = Math.random();
 
-      if (roll < 0.22) {
-        // 模式 1：下坡標準軌＋地面尖刺（切極吸上天花板越過地面尖刺）
+      // 灰色無磁絕緣軌道（一星簡單難度出現比例較高）
+      if (roll < preset.grayTrackWeight) {
+        const entryPol = randomPolarity();
+        appendTrackConnected(240, 'DOWN', 'STANDARD', entryPol, randomPolarity(entryPol));
+        const graySeg = appendTrackConnected(330, 'FLAT', 'STANDARD', 'NONE', 'NONE');
+        if (hasObstacle) {
+          state.obstacles.push({
+            type: 'SPIKE',
+            side: 'BOTTOM',
+            x1: graySeg.x1 + 85,
+            x2: graySeg.x1 + 215,
+            height: 28
+          });
+        }
+        const exitPol = randomPolarity();
+        appendTrackConnected(220, 'DOWN', 'STANDARD', exitPol, randomPolarity(exitPol));
+        return;
+      }
+
+      // 依難度決定障礙種類與密度
+      if (state.difficulty === 'EASY') {
+        const bPol = 'N';
+        const tPol = 'S';
+        const sub = Math.random();
+        if (sub < 0.45) {
+          const seg = appendTrackConnected(450, 'DOWN', 'STANDARD', bPol, tPol);
+          if (hasObstacle) {
+            state.obstacles.push({
+              type: 'SPIKE',
+              side: Math.random() < 0.7 ? 'BOTTOM' : 'TOP',
+              x1: seg.x1 + 170,
+              x2: seg.x1 + 280,
+              height: 28
+            });
+          }
+        } else if (sub < 0.78) {
+          const seg = appendTrackConnected(460, 'FLAT', 'NARROW', bPol, tPol);
+          if (hasObstacle) {
+            state.obstacles.push({
+              type: 'SPIKE',
+              side: 'BOTTOM',
+              x1: seg.x1 + 175,
+              x2: seg.x1 + 285,
+              height: 26
+            });
+          }
+        } else {
+          const seg = appendTrackConnected(480, 'DOWN', 'WIDE', bPol, tPol);
+          if (hasObstacle) {
+            state.obstacles.push({
+              type: 'SPIKE',
+              side: 'BOTTOM',
+              x1: seg.x1 + 185,
+              x2: seg.x1 + 305,
+              height: 28
+            });
+          }
+        }
+        return;
+      }
+
+      // 普通（★★）與困難（★★★）模式的多變地形與障礙組合
+      const subRoll = Math.random();
+      if (subRoll < 0.25) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
-        const seg = appendTrackConnected(440, 'DOWN', 'STANDARD', bPol, tPol);
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          x1: seg.x1 + 150,
-          x2: seg.x1 + 290,
-          height: 30
-        });
-      } else if (roll < 0.40) {
-        // 模式 2：平坦高速巡航＋上下錯位尖刺（需先吸天花板再切回下軌）
+        const seg = appendTrackConnected(450, 'DOWN', 'STANDARD', bPol, tPol);
+        if (hasObstacle) {
+          state.obstacles.push({
+            type: 'SPIKE',
+            side: 'BOTTOM',
+            x1: seg.x1 + 155,
+            x2: seg.x1 + 285,
+            height: 30
+          });
+        }
+      } else if (subRoll < 0.48) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
         const seg = appendTrackConnected(560, 'FLAT', 'NARROW', bPol, tPol);
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          x1: seg.x1 + 110,
-          x2: seg.x1 + 230,
-          height: 28
-        });
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'TOP',
-          x1: seg.x1 + 330,
-          x2: seg.x1 + 460,
-          height: 28
-        });
-      } else if (roll < 0.56) {
-        // 模式 3：寬軌峽谷（「吸上去但沒吸到又掉落」的高弧線拋物線飛躍）
+        if (hasObstacle) {
+          state.obstacles.push({
+            type: 'SPIKE',
+            side: 'BOTTOM',
+            x1: seg.x1 + 115,
+            x2: seg.x1 + 225,
+            height: 28
+          });
+          if (state.difficulty === 'HARD' || Math.random() < 0.5) {
+            state.obstacles.push({
+              type: 'SPIKE',
+              side: 'TOP',
+              x1: seg.x1 + 335,
+              x2: seg.x1 + 455,
+              height: 28
+            });
+          }
+        }
+      } else if (subRoll < 0.68) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
         const seg = appendTrackConnected(500, 'DOWN', 'WIDE', bPol, tPol);
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          x1: seg.x1 + 170,
-          x2: seg.x1 + 330,
-          height: 32
-        });
-      } else if (roll < 0.72) {
-        // 模式 4：灰黑色無磁絕緣軌道（無吸力也無斥力，需在進入灰軌前先跳起！）
-        const entryPol = randomPolarity();
-        appendTrackConnected(220, 'DOWN', 'STANDARD', entryPol, randomPolarity(entryPol));
-        const graySeg = appendTrackConnected(340, 'FLAT', 'STANDARD', 'NONE', 'NONE');
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          x1: graySeg.x1 + 75,
-          x2: graySeg.x1 + 235,
-          height: 30
-        });
-        const exitPol = randomPolarity();
-        appendTrackConnected(220, 'DOWN', 'STANDARD', exitPol, randomPolarity(exitPol));
-      } else if (roll < 0.87) {
-        // 模式 5：向上斜坡爬升段（未吸住磁力軌會大幅減速，必須吸住上下磁軌牽引爬升！）
+        if (hasObstacle) {
+          state.obstacles.push({
+            type: 'SPIKE',
+            side: 'BOTTOM',
+            x1: seg.x1 + 175,
+            x2: seg.x1 + 320,
+            height: 30
+          });
+        }
+      } else if (subRoll < 0.84) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
         const upSeg = appendTrackConnected(520, 'UP', 'STANDARD', bPol, tPol);
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          x1: upSeg.x1 + 200,
-          x2: upSeg.x1 + 340,
-          height: 28
-        });
+        if (hasObstacle) {
+          state.obstacles.push({
+            type: 'SPIKE',
+            side: 'BOTTOM',
+            x1: upSeg.x1 + 205,
+            x2: upSeg.x1 + 330,
+            height: 28
+          });
+        }
         appendTrackConnected(220, 'DOWN', 'STANDARD', bPol, tPol);
       } else {
-        // 模式 6：強力磁鐵核心或中央電漿障壁／升降閘門
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
         const seg = appendTrackConnected(480, 'DOWN', 'STANDARD', bPol, tPol);
 
-        if (Math.random() < 0.55) {
-          const mx = seg.x1 + 250;
-          const mBot = getSegBotYAt(seg, mx);
-          const mW = getSegEffWidthAt(seg, mx);
-          const magPol = randomPolarity();
-          state.magnets.push({
-            id: state.nextMagnetId++,
-            x: mx,
-            y: mBot - mW * 0.5,
-            r: 20,
-            captureR: 62,
-            pullR: 155,
-            fieldR: 170,
-            polarity: magPol,
-            pulsePhase: Math.random()
-          });
-        } else if (difficulty > 0.25 && Math.random() < 0.5) {
-          state.obstacles.push({
-            type: 'BARRIER',
-            x1: seg.x1 + 190,
-            x2: seg.x1 + 290,
-            topRatio: 0.62,
-            botRatio: 0.38
-          });
-        } else {
-          state.obstacles.push({
-            type: 'GATE',
-            side: Math.random() < 0.5 ? 'BOTTOM' : 'TOP',
-            x1: seg.x1 + 210,
-            x2: seg.x1 + 265,
-            heightRatio: 0.56,
-            speed: 3.2 + difficulty * 1.4,
-            phase: Math.random() * Math.PI * 2
-          });
+        if (hasObstacle) {
+          if (Math.random() < 0.55) {
+            const mx = seg.x1 + 250;
+            const mBot = getSegBotYAt(seg, mx);
+            const mW = getSegEffWidthAt(seg, mx);
+            const magPol = randomPolarity();
+            state.magnets.push({
+              id: state.nextMagnetId++,
+              x: mx,
+              y: mBot - mW * 0.5,
+              r: 20,
+              captureR: 62,
+              pullR: 155,
+              fieldR: 170,
+              polarity: magPol,
+              pulsePhase: Math.random()
+            });
+          } else if (state.difficulty === 'HARD' && difficultyScale > 0.2 && Math.random() < 0.5) {
+            state.obstacles.push({
+              type: 'BARRIER',
+              x1: seg.x1 + 190,
+              x2: seg.x1 + 290,
+              topRatio: 0.62,
+              botRatio: 0.38
+            });
+          } else {
+            state.obstacles.push({
+              type: 'GATE',
+              side: Math.random() < 0.5 ? 'BOTTOM' : 'TOP',
+              x1: seg.x1 + 210,
+              x2: seg.x1 + 265,
+              heightRatio: 0.56,
+              speed: 3.0 + difficultyScale * 1.3,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
         }
       }
     }
@@ -1480,11 +1629,11 @@
 
     function updateRuleTagsUI() {
       if (tuning.sameColorAttracts) {
-        tagAttractRule.innerHTML = '<span class="tag-dot-n"></span>同極相吸';
-        tagRepelRule.textContent = '異極彈跳';
+        tagAttractRule.innerHTML = '<span class="tag-dot-n"></span><span class="tag-dot-s"></span>同色相吸';
+        tagRepelRule.textContent = '異色彈跳';
       } else {
-        tagAttractRule.innerHTML = '<span class="tag-dot-n"></span><span class="tag-dot-s"></span>異極相吸';
-        tagRepelRule.textContent = '同極彈跳';
+        tagAttractRule.innerHTML = '<span class="tag-dot-n"></span><span class="tag-dot-s"></span>異色相吸';
+        tagRepelRule.textContent = '同色彈跳';
       }
     }
 
@@ -1500,6 +1649,44 @@
       btnPause.classList.toggle('hidden', !isPlaying);
     }
 
+    function syncTrackColorModeUI() {
+      btnTrackColorMode.textContent = tuning.fixedTrackPolarity ? '上紅下藍' : '隨機變換';
+      btnTrackColorMode.classList.toggle('alt-active', tuning.fixedTrackPolarity);
+
+      for (let i = 0; i < state.segments.length; i++) {
+        const seg = state.segments[i];
+        if (seg.bottomPol !== 'NONE' && seg.topPol !== 'NONE') {
+          if (tuning.fixedTrackPolarity) {
+            seg.topPol = 'S';
+            seg.bottomPol = 'N';
+          } else {
+            const bPol = randomPolarity();
+            seg.bottomPol = bPol;
+            seg.topPol = randomPolarity(bPol);
+          }
+        }
+      }
+    }
+
+    function applyDifficulty(diffKey, silent = false) {
+      state.difficulty = diffKey;
+      starBtns.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.diff === diffKey);
+      });
+
+      const preset = DIFFICULTY_PRESETS[diffKey] || DIFFICULTY_PRESETS.NORMAL;
+      tuning.fixedTrackPolarity = preset.fixedColors;
+      syncTrackColorModeUI();
+
+      if (!silent) {
+        sound.playSwitch(diffKey === 'EASY' ? 'N' : 'S');
+      }
+
+      if (state.status === 'START') {
+        resetWorld();
+      }
+    }
+
     function showMilestone(meters) {
       milestoneBanner.textContent = `${meters} 公尺`;
       milestoneBanner.classList.add('show');
@@ -1513,6 +1700,7 @@
       updatePolarityButtonUI();
       sound.playSwitch(b.polarity);
 
+      const polColor = getPolarityColor(b.polarity);
       const seg = getSegmentAt(b.x);
       const slopeVy = seg ? state.speed * Math.sin(seg.slopeAngle) : 0;
 
@@ -1528,7 +1716,7 @@
           b.squashY = 1.32;
           sound.playMagnetBreak();
           spawnShockwave(mag.x, mag.y, '#fde047', 110);
-          spawnParticles(b.x, b.y, b.polarity === 'N' ? '#ff3355' : '#00aaff', 18, 1.3);
+          spawnParticles(b.x, b.y, polColor, 18, 1.3);
         }
         return;
       }
@@ -1542,8 +1730,8 @@
         b.squashX = 0.74;
         b.squashY = 1.3;
         sound.playRepel();
-        spawnShockwave(b.x, getSegBotYAt(seg, b.x), b.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
-        spawnParticles(b.x, b.y + b.r * 0.6, b.polarity === 'N' ? '#ff3355' : '#00aaff', 10, 0.9);
+        spawnShockwave(b.x, getSegBotYAt(seg, b.x), polColor, 85);
+        spawnParticles(b.x, b.y + b.r * 0.6, polColor, 10, 0.9);
       } else if (seg && effectiveAttached === 'TOP' && isRepelling(b.polarity, seg.topPol)) {
         b.attached = null;
         b.coyoteTimer = 0;
@@ -1551,11 +1739,10 @@
         b.squashX = 0.74;
         b.squashY = 1.3;
         sound.playRepel();
-        spawnShockwave(b.x, getSegTopYAt(seg, b.x), b.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
-        spawnParticles(b.x, b.y - b.r * 0.6, b.polarity === 'N' ? '#ff3355' : '#00aaff', 10, 0.9);
+        spawnShockwave(b.x, getSegTopYAt(seg, b.x), polColor, 85);
+        spawnParticles(b.x, b.y - b.r * 0.6, polColor, 10, 0.9);
       } else {
-        // 空中切換磁極的微光脈衝回饋
-        spawnShockwave(b.x, b.y, b.polarity === 'N' ? '#ff3355' : '#00aaff', 46);
+        spawnShockwave(b.x, b.y, polColor, 46);
       }
     }
 
@@ -1563,10 +1750,11 @@
     // 7. 世界重置與遊戲流程控制
     // ============================================================================
     function resetWorld() {
+      const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.NORMAL;
       state.time = 0;
       state.cameraX = 0;
       state.cameraY = -getEffectiveWidth(CONFIG.WIDTH_STANDARD) * 0.5;
-      state.speed = CONFIG.BASE_SPEED;
+      state.speed = preset.baseSpeed;
       state.distanceMeters = 0;
       state.nextMilestone = 100;
       state.milestoneTimer = 0;
@@ -1599,7 +1787,7 @@
       ensureAheadGenerated();
 
       const startSeg = getSegmentAt(0);
-      const startBotPol = startSeg ? startSeg.bottomPol : 'S';
+      const startBotPol = startSeg ? startSeg.bottomPol : 'N';
       const initialBallPol = getAttractingBallPolarityFor(startBotPol);
       const botY = startSeg ? getSegBotYAt(startSeg, 0) : 0;
 
@@ -1670,7 +1858,7 @@
       state.shakeIntensity = 12;
 
       sound.playCrash();
-      spawnParticles(state.ball.x, state.ball.y, state.ball.polarity === 'N' ? '#ff3355' : '#00aaff', 26, 1.5);
+      spawnParticles(state.ball.x, state.ball.y, getPolarityColor(state.ball.polarity), 26, 1.5);
       spawnShockwave(state.ball.x, state.ball.y, '#ffffff', 120);
 
       const isNewRecord = state.distanceMeters > state.bestMeters;
@@ -1710,7 +1898,6 @@
         }
       }
 
-      // 粒子與衝擊波更新
       for (let i = state.particles.length - 1; i >= 0; i--) {
         const p = state.particles[i];
         p.x += p.vx * dt;
@@ -1729,13 +1916,13 @@
       // 首頁背景自動滾動展示
       if (state.status !== 'PLAYING') {
         if (state.status === 'START') {
-          state.cameraX += 155 * dt;
+          state.cameraX += 130 * dt;
           state.ball.x = state.cameraX;
           const seg = getSegmentAt(state.ball.x);
           const botY = seg ? getSegBotYAt(seg, state.ball.x) : 0;
           const effW = seg ? getSegEffWidthAt(seg, state.ball.x) : getEffectiveWidth(CONFIG.WIDTH_STANDARD);
           state.ball.y = botY - state.ball.r;
-          state.ball.rotation += (155 / state.ball.r) * dt;
+          state.ball.rotation += (130 / state.ball.r) * dt;
           state.cameraY += ((botY - effW * 0.5) - state.cameraY) * Math.min(1, dt * 6);
           ensureAheadGenerated();
 
@@ -1748,8 +1935,8 @@
       }
 
       const b = state.ball;
+      const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.NORMAL;
 
-      // 計時器與球體彈性形變恢復
       if (b.coyoteTimer > 0) b.coyoteTimer = Math.max(0, b.coyoteTimer - dt);
       if (b.bufferTimer > 0) b.bufferTimer = Math.max(0, b.bufferTimer - dt);
       if (b.magnetCooldown > 0) b.magnetCooldown = Math.max(0, b.magnetCooldown - dt);
@@ -1760,10 +1947,10 @@
       const slopeAngle = curSeg ? curSeg.slopeAngle : RAD_DOWN;
       const slopeType = curSeg ? curSeg.slopeType : 'DOWN';
 
-      // 隨距離漸進計算基礎速度，並依坡度與磁力吸附狀態調整推進力（上坡靠吸力爬升！）
+      // 依星等難度與距離計算目標速度（一星平穩、二星溫和、三星逐漸加速）
       const baseTargetSpeed = Math.min(
-        CONFIG.MAX_SPEED,
-        CONFIG.BASE_SPEED + state.distanceMeters * CONFIG.SPEED_ACCEL_PER_METER
+        preset.maxSpeed,
+        preset.baseSpeed + state.distanceMeters * preset.accelPerMeter
       );
 
       const isMagnetizedToRail =
@@ -1777,14 +1964,12 @@
         effectiveTargetSpeed = baseTargetSpeed * (isMagnetizedToRail ? 1.02 : 0.94);
       } else if (slopeType === 'UP') {
         if (isMagnetizedToRail) {
-          // 吸住上下磁力軌道時，磁力牽引帶動球體穩健爬升並噴出牽引火花
-          effectiveTargetSpeed = baseTargetSpeed * 0.94;
+          effectiveTargetSpeed = baseTargetSpeed * 0.95;
           if (Math.random() < 0.35) {
-            spawnParticles(b.x - b.r * 0.5, b.y, b.polarity === 'N' ? '#ff3355' : '#00aaff', 1, 0.55);
+            spawnParticles(b.x - b.r * 0.5, b.y, getPolarityColor(b.polarity), 1, 0.55);
           }
         } else {
-          // 未吸住磁力軌道時，上坡重力顯著拖慢前進速度
-          effectiveTargetSpeed = baseTargetSpeed * 0.46;
+          effectiveTargetSpeed = baseTargetSpeed * 0.48;
         }
       }
 
@@ -1794,7 +1979,6 @@
       const vx = state.speed * Math.cos(slopeAngle);
       const slopeVy = state.speed * Math.sin(slopeAngle);
 
-      // 鏡頭持續推進；若被強磁鎖住則球體隨強磁原地旋轉並相對鏡頭向後移動
       state.cameraX += vx * dt;
 
       if (b.lockedMagnet) {
@@ -1809,7 +1993,6 @@
         const dirSign = b.attached === 'TOP' ? -1 : 1;
         b.rotation += dirSign * (state.speed / b.r) * dt;
 
-        // 距離計分（公尺）
         const curMeters = Math.max(0, Math.floor(b.x / CONFIG.PIXELS_PER_METER));
         if (curMeters !== state.distanceMeters) {
           state.distanceMeters = curMeters;
@@ -1821,14 +2004,12 @@
         }
       }
 
-      // 動態生成前方軌道與清理後方物件
       ensureAheadGenerated();
       const pruneLimit = state.cameraX - 500;
       while (state.segments.length > 0 && state.segments[0].x2 < pruneLimit) state.segments.shift();
       while (state.obstacles.length > 0 && state.obstacles[0].x2 < pruneLimit) state.obstacles.shift();
       while (state.magnets.length > 0 && state.magnets[0].x + state.magnets[0].fieldR < pruneLimit) state.magnets.shift();
 
-      // 更新拖尾紀錄
       b.trail.push({ x: b.x, y: b.y, polarity: b.polarity });
       if (b.trail.length > 14) b.trail.shift();
 
@@ -1838,7 +2019,6 @@
       const trackWidth = botY - topY;
       const cosA = seg ? Math.cos(seg.slopeAngle) : Math.cos(RAD_DOWN);
 
-      // 鏡頭垂直中心平滑跟隨上下軌道中線（支援下坡、平坦、上坡平滑過渡）
       const targetCamY = botY - trackWidth * 0.5;
       state.cameraY += (targetCamY - state.cameraY) * Math.min(1, dt * 5.5);
 
@@ -1855,7 +2035,7 @@
             b.attached = null;
             b.vy = -CONFIG.REPEL_IMPULSE * 0.88;
             sound.playRepel();
-            spawnShockwave(b.x, botY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 70);
+            spawnShockwave(b.x, botY, getPolarityColor(b.polarity), 70);
           } else {
             b.y = botY - b.r / cosA;
             b.vy = slopeVy;
@@ -1869,7 +2049,7 @@
             b.attached = null;
             b.vy = CONFIG.REPEL_IMPULSE * 0.88;
             sound.playRepel();
-            spawnShockwave(b.x, topY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 70);
+            spawnShockwave(b.x, topY, getPolarityColor(b.polarity), 70);
           } else {
             b.y = topY + b.r / cosA;
             b.vy = slopeVy;
@@ -1883,7 +2063,6 @@
           let accY = CONFIG.GRAVITY;
 
           if (seg) {
-            // 1. 上軌道磁力場
             if (seg.topPol === 'N' || seg.topPol === 'S') {
               const distTop = ((b.y - topY) * cosA) - b.r;
               if (distTop >= -8 && distTop <= CONFIG.MAG_PULL_RANGE) {
@@ -1898,7 +2077,6 @@
               }
             }
 
-            // 2. 下軌道磁力場
             if (seg.bottomPol === 'N' || seg.bottomPol === 'S') {
               const distBot = ((botY - b.y) * cosA) - b.r;
               if (distBot >= -8 && distBot <= CONFIG.MAG_PULL_RANGE) {
@@ -1914,7 +2092,6 @@
             }
           }
 
-          // 3. 強力磁鐵核心吸力與捕捉判定
           if (b.magnetCooldown <= 0) {
             for (let i = 0; i < state.magnets.length; i++) {
               const mag = state.magnets[i];
@@ -1934,7 +2111,7 @@
                     b.attached = null;
                     b.vy = 0;
                     sound.playMagnetLock();
-                    spawnShockwave(mag.x, mag.y, mag.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
+                    spawnShockwave(mag.x, mag.y, getPolarityColor(mag.polarity), 85);
                     spawnParticles(b.x, b.y, '#fde047', 12, 1.1);
                     break;
                   } else {
@@ -1949,7 +2126,6 @@
             }
           }
 
-          // 積分垂直速度與位置
           if (!b.lockedMagnet) {
             b.vy += accY * dt;
             b.vy = Math.max(-980, Math.min(1150, b.vy));
@@ -1958,7 +2134,6 @@
             if (seg) {
               const relVy = b.vy - slopeVy;
 
-              // 上軌道碰撞與吸附
               const topSurfaceY = topY + b.r / cosA;
               if (b.y <= topSurfaceY && relVy <= 0) {
                 b.y = topSurfaceY;
@@ -1968,7 +2143,7 @@
                   b.squashX = 1.26;
                   b.squashY = 0.76;
                   sound.playSnap();
-                  spawnParticles(b.x, topY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 10, 0.85);
+                  spawnParticles(b.x, topY, getPolarityColor(b.polarity), 10, 0.85);
                 } else if (isRepelling(b.polarity, seg.topPol)) {
                   b.vy = slopeVy + Math.max(220, Math.abs(relVy) * 0.65);
                   b.squashX = 1.22;
@@ -1979,7 +2154,6 @@
                 }
               }
 
-              // 下軌道碰撞與吸附
               const botSurfaceY = botY - b.r / cosA;
               if (b.y >= botSurfaceY && relVy >= 0) {
                 b.y = botSurfaceY;
@@ -1989,20 +2163,19 @@
                   b.squashX = 0.74;
                   b.squashY = 1.3;
                   sound.playRepel();
-                  spawnShockwave(b.x, botY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 80);
+                  spawnShockwave(b.x, botY, getPolarityColor(b.polarity), 80);
                 } else {
                   b.attached = 'BOTTOM';
                   b.vy = slopeVy;
                   b.squashX = 1.24;
                   b.squashY = 0.78;
                   sound.playSnap();
-                  spawnParticles(b.x, botY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 8, 0.8);
+                  spawnParticles(b.x, botY, getPolarityColor(b.polarity), 8, 0.8);
                 }
               }
             }
           }
         } else if (b.magnetCooldown <= 0) {
-          // 貼軌滾動時若經過強力磁鐵捕捉半徑且滿足吸引極性，同樣會被吸過去
           for (let i = 0; i < state.magnets.length; i++) {
             const mag = state.magnets[i];
             if (mag.id === b.immuneMagnetId) continue;
@@ -2012,7 +2185,7 @@
               b.attached = null;
               b.vy = 0;
               sound.playMagnetLock();
-              spawnShockwave(mag.x, mag.y, mag.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
+              spawnShockwave(mag.x, mag.y, getPolarityColor(mag.polarity), 85);
               spawnParticles(b.x, b.y, '#fde047', 12, 1.1);
               break;
             }
@@ -2021,7 +2194,7 @@
       }
 
       // ------------------------------------------------------------------------
-      // 狀況 C：障礙物碰撞檢測（自動適應下坡 / 平坦 / 上坡局部高度）
+      // 狀況 C：障礙物碰撞檢測
       // ------------------------------------------------------------------------
       const hitR = b.r * 0.78;
       for (let i = 0; i < state.obstacles.length; i++) {
@@ -2081,25 +2254,25 @@
     }
 
     // ============================================================================
-    // 9. 2.5D 畫面繪製系統
+    // 9. 2.5D 畫面繪製系統（N 極藍色 / S 極紅色）
     // ============================================================================
     function getPolarityPalette(pol) {
       if (pol === 'N') {
-        return {
-          main: '#ff3355',
-          light: '#fda4af',
-          dark: '#881337',
-          side: '#4c0519',
-          glow: 'rgba(255, 51, 85, 0.45)'
-        };
-      }
-      if (pol === 'S') {
         return {
           main: '#00aaff',
           light: '#bae6fd',
           dark: '#075985',
           side: '#0c4a6e',
           glow: 'rgba(0, 170, 255, 0.45)'
+        };
+      }
+      if (pol === 'S') {
+        return {
+          main: '#ff3355',
+          light: '#fda4af',
+          dark: '#881337',
+          side: '#4c0519',
+          glow: 'rgba(255, 51, 85, 0.45)'
         };
       }
       return {
@@ -2126,7 +2299,6 @@
       const p3 = worldToScreen(seg.x2, yOuter2);
       const p4 = worldToScreen(seg.x1, yOuter1);
 
-      // 2.5D 側邊立體厚度陰影
       const depthShiftX = -10 * viewScale;
       const depthShiftY = 12 * viewScale;
 
@@ -2139,7 +2311,6 @@
       ctx.fillStyle = pal.side;
       ctx.fill();
 
-      // 主軌道本體
       const slabGrad = ctx.createLinearGradient(p1.x, p1.y, p4.x, p4.y);
       slabGrad.addColorStop(0, pal.dark);
       slabGrad.addColorStop(1, pal.side);
@@ -2153,7 +2324,6 @@
       ctx.fillStyle = slabGrad;
       ctx.fill();
 
-      // 接觸表面發光導磁條
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -2161,7 +2331,6 @@
       ctx.lineWidth = (pol === 'NONE' ? 3.5 : 5) * viewScale;
       ctx.stroke();
 
-      // 高光細線
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -2169,7 +2338,6 @@
       ctx.lineWidth = 1.5 * viewScale;
       ctx.stroke();
 
-      // 軌道表面極性刻度（N / S 或 絕緣斜紋；上坡段加繪爬升牽引箭頭）
       const step = 95;
       const firstMark = Math.ceil(seg.x1 / step) * step;
       const span = Math.max(1, seg.x2 - seg.x1);
@@ -2212,7 +2380,6 @@
       const cosA = Math.cos(seg.slopeAngle);
       const perpGravity = CONFIG.GRAVITY * cosA;
 
-      // 檢查上方軌道磁力線
       if (seg.topPol === 'N' || seg.topPol === 'S') {
         const distTop = ((b.y - topY) * cosA) - b.r;
         if (distTop > 2 && distTop <= CONFIG.MAG_PULL_RANGE) {
@@ -2251,7 +2418,6 @@
         }
       }
 
-      // 空中時檢查下方軌道磁力線
       if (!b.attached && (seg.bottomPol === 'N' || seg.bottomPol === 'S')) {
         const distBot = ((botY - b.y) * cosA) - b.r;
         if (distBot > 2 && distBot <= CONFIG.MAG_PULL_RANGE) {
@@ -2404,23 +2570,21 @@
 
         const center = worldToScreen(mag.x, mag.y);
         const isN = mag.polarity === 'N';
-        const mainColor = isN ? '#ff3355' : '#00aaff';
-        const glowColor = isN ? 'rgba(255, 51, 85, 0.25)' : 'rgba(0, 170, 255, 0.25)';
+        const mainColor = isN ? '#00aaff' : '#ff3355';
+        const glowColor = isN ? 'rgba(0, 170, 255, 0.25)' : 'rgba(255, 51, 85, 0.25)';
 
         ctx.save();
 
-        // 同心圓脈衝磁場波紋
         const pulse = (state.time * 1.4 + mag.pulsePhase) % 1;
         const waveR = (mag.r + (mag.pullR - mag.r) * pulse) * viewScale;
         ctx.beginPath();
         ctx.arc(center.x, center.y, waveR, 0, Math.PI * 2);
         ctx.strokeStyle = isN
-          ? `rgba(255, 51, 85, ${(0.55 * (1 - pulse)).toFixed(2)})`
-          : `rgba(0, 170, 255, ${(0.55 * (1 - pulse)).toFixed(2)})`;
+          ? `rgba(0, 170, 255, ${(0.55 * (1 - pulse)).toFixed(2)})`
+          : `rgba(255, 51, 85, ${(0.55 * (1 - pulse)).toFixed(2)})`;
         ctx.lineWidth = 2.2 * viewScale;
         ctx.stroke();
 
-        // 捕捉範圍光暈圈
         ctx.beginPath();
         ctx.arc(center.x, center.y, mag.captureR * viewScale, 0, Math.PI * 2);
         ctx.fillStyle = glowColor;
@@ -2431,7 +2595,6 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // 金屬電磁核心外殼
         const coreR = mag.r * viewScale;
         const coreGrad = ctx.createRadialGradient(
           center.x - coreR * 0.3,
@@ -2453,21 +2616,18 @@
         ctx.lineWidth = 2.4 * viewScale;
         ctx.stroke();
 
-        // 銅線圈裝飾環
         ctx.beginPath();
         ctx.arc(center.x, center.y, coreR * 0.72, 0, Math.PI * 2);
         ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 2.2 * viewScale;
         ctx.stroke();
 
-        // 中央極性標示
         ctx.fillStyle = '#ffffff';
         ctx.font = `900 ${Math.round(15 * viewScale)}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(mag.polarity, center.x, center.y + 0.5);
 
-        // 若正吸住球體，繪製高壓鎖定電弧
         if (state.ball.lockedMagnet === mag) {
           const bScr = worldToScreen(state.ball.x, state.ball.y);
           ctx.beginPath();
@@ -2485,11 +2645,10 @@
     function drawBall() {
       const b = state.ball;
       const isN = b.polarity === 'N';
-      const mainColor = isN ? '#ff3355' : '#00aaff';
-      const lightColor = isN ? '#ff9ebb' : '#bae6fd';
-      const darkColor = isN ? '#881337' : '#0369a1';
+      const mainColor = isN ? '#00aaff' : '#ff3355';
+      const lightColor = isN ? '#bae6fd' : '#ff9ebb';
+      const darkColor = isN ? '#0369a1' : '#881337';
 
-      // 1. 動態軌跡拖尾
       for (let i = 0; i < b.trail.length; i++) {
         const pt = b.trail[i];
         const ratio = (i + 1) / b.trail.length;
@@ -2497,8 +2656,8 @@
         ctx.beginPath();
         ctx.arc(pScr.x, pScr.y, b.r * viewScale * ratio * 0.72, 0, Math.PI * 2);
         ctx.fillStyle = pt.polarity === 'N'
-          ? `rgba(255, 51, 85, ${(ratio * 0.24).toFixed(2)})`
-          : `rgba(0, 170, 255, ${(ratio * 0.24).toFixed(2)})`;
+          ? `rgba(0, 170, 255, ${(ratio * 0.24).toFixed(2)})`
+          : `rgba(255, 51, 85, ${(ratio * 0.24).toFixed(2)})`;
         ctx.fill();
       }
 
@@ -2510,17 +2669,14 @@
       ctx.save();
       ctx.translate(scr.x, scr.y);
 
-      // 外圍磁場光環
       ctx.beginPath();
       ctx.arc(0, 0, rPx * 1.38, 0, Math.PI * 2);
-      ctx.fillStyle = isN ? 'rgba(255, 51, 85, 0.22)' : 'rgba(0, 170, 255, 0.22)';
+      ctx.fillStyle = isN ? 'rgba(0, 170, 255, 0.22)' : 'rgba(255, 51, 85, 0.22)';
       ctx.fill();
 
-      // 套用局部軌道坡度與形變擠壓
       ctx.rotate(slopeAng);
       ctx.scale(b.squashX, b.squashY);
 
-      // 2.5D 立體球體漸層
       const ballGrad = ctx.createRadialGradient(-rPx * 0.34, -rPx * 0.36, rPx * 0.12, 0, 0, rPx);
       ballGrad.addColorStop(0, '#ffffff');
       ballGrad.addColorStop(0.26, lightColor);
@@ -2535,7 +2691,6 @@
       ctx.lineWidth = 1.8 * viewScale;
       ctx.stroke();
 
-      // 滾動旋轉赤道紋理線
       ctx.save();
       ctx.rotate(b.rotation);
       ctx.beginPath();
@@ -2548,7 +2703,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // 球心極性字樣 (N / S)
       ctx.fillStyle = '#ffffff';
       ctx.font = `900 ${Math.round(14 * viewScale)}px sans-serif`;
       ctx.textAlign = 'center';
@@ -2586,7 +2740,6 @@
     }
 
     function render() {
-      // 深色科技背景漸層
       const bgGrad = ctx.createLinearGradient(0, 0, viewWidth, viewHeight);
       bgGrad.addColorStop(0, '#070b14');
       bgGrad.addColorStop(0.55, '#0c1527');
@@ -2594,7 +2747,6 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-      // 背景遠景速度線條
       ctx.save();
       for (let i = 0; i < state.bgLines.length; i++) {
         const line = state.bgLines[i];
@@ -2616,7 +2768,6 @@
         ctx.translate(sx, sy);
       }
 
-      // 繪製上下軌道區段（下坡 / 平坦 / 上坡連續無斷開）
       for (let i = 0; i < state.segments.length; i++) {
         const seg = state.segments[i];
         drawTrackSlab(seg, false);
@@ -2666,6 +2817,13 @@
           setPaused(!state.paused);
         }
       }
+    });
+
+    starBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyDifficulty(btn.dataset.diff, false);
+      });
     });
 
     btnStart.addEventListener('click', (e) => {
@@ -2777,17 +2935,18 @@
       btnWidthMode.textContent = tuning.dynamicWidth ? '動態寬度' : '固定寬度';
     });
 
-    // 設定 1：切換「異極相吸 / 同極相吸」
+    // 設定 1：預設同色相吸，可切換「同色相吸 / 異色相吸」
     btnRuleMode.addEventListener('click', (e) => {
       e.stopPropagation();
       tuning.sameColorAttracts = !tuning.sameColorAttracts;
-      btnRuleMode.textContent = tuning.sameColorAttracts ? '同極相吸' : '異極相吸';
+      btnRuleMode.textContent = tuning.sameColorAttracts ? '同色相吸' : '異色相吸';
       btnRuleMode.classList.toggle('alt-active', tuning.sameColorAttracts);
       updateRuleTagsUI();
 
-      // 若還在首頁預覽狀態，自動同步球體極性讓展示球貼住軌道
       if (state.status === 'START') {
-        state.ball.polarity = getAttractingBallPolarityFor('S');
+        const startSeg = getSegmentAt(state.ball.x);
+        const botPol = startSeg && startSeg.bottomPol !== 'NONE' ? startSeg.bottomPol : 'N';
+        state.ball.polarity = getAttractingBallPolarityFor(botPol);
         updatePolarityButtonUI();
       }
     });
@@ -2796,23 +2955,7 @@
     btnTrackColorMode.addEventListener('click', (e) => {
       e.stopPropagation();
       tuning.fixedTrackPolarity = !tuning.fixedTrackPolarity;
-      btnTrackColorMode.textContent = tuning.fixedTrackPolarity ? '上紅下藍' : '隨機變換';
-      btnTrackColorMode.classList.toggle('alt-active', tuning.fixedTrackPolarity);
-
-      // 即時套用到現有非絕緣軌道段落
-      for (let i = 0; i < state.segments.length; i++) {
-        const seg = state.segments[i];
-        if (seg.bottomPol !== 'NONE' && seg.topPol !== 'NONE') {
-          if (tuning.fixedTrackPolarity) {
-            seg.topPol = 'N';
-            seg.bottomPol = 'S';
-          } else {
-            const bPol = randomPolarity();
-            seg.bottomPol = bPol;
-            seg.topPol = randomPolarity(bPol);
-          }
-        }
-      }
+      syncTrackColorModeUI();
     });
 
     sliderWidth.addEventListener('input', () => {
@@ -2827,17 +2970,17 @@
 
     btnResetTuning.addEventListener('click', (e) => {
       e.stopPropagation();
+      const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.NORMAL;
       tuning.dynamicWidth = true;
-      tuning.sameColorAttracts = false;
-      tuning.fixedTrackPolarity = false;
+      tuning.sameColorAttracts = true;
+      tuning.fixedTrackPolarity = preset.fixedColors;
       tuning.widthMult = 1.0;
       tuning.magStrength = 1.0;
 
       btnWidthMode.textContent = '動態寬度';
-      btnRuleMode.textContent = '異極相吸';
-      btnRuleMode.classList.remove('alt-active');
-      btnTrackColorMode.textContent = '隨機變換';
-      btnTrackColorMode.classList.remove('alt-active');
+      btnRuleMode.textContent = '同色相吸';
+      btnRuleMode.classList.add('alt-active');
+      syncTrackColorModeUI();
       sliderWidth.value = '1.00';
       sliderMag.value = '1.00';
       valWidthMult.textContent = '1.00';
@@ -2865,6 +3008,7 @@
       syncMuteButtonsUI();
       updateRuleTagsUI();
       updateHudButtonsVisibility();
+      applyDifficulty('NORMAL', true);
       resetWorld();
       requestAnimationFrame(gameLoop);
     });
