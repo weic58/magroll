@@ -112,6 +112,39 @@
       display: none;
     }
 
+    .energy-gauge {
+      width: 128px;
+      height: 10px;
+      margin-top: 3px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      overflow: hidden;
+    }
+
+    .energy-gauge-fill {
+      width: 100%;
+      height: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      transition: transform 0.18s ease;
+    }
+
+    .energy-gauge.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.8);
+    }
+
+    .energy-gauge.active .energy-gauge-fill {
+      background: linear-gradient(90deg, #38bdf8, #fde047, #ff3355);
+      transition: none;
+    }
+
+    .energy-gauge.hidden {
+      display: none;
+    }
+
     .hud-note {
       font-size: 12px;
       font-weight: 700;
@@ -312,7 +345,7 @@
     /* 每 100 公尺里程碑提示 */
     .milestone-banner {
       position: absolute;
-      top: calc(80px + env(safe-area-inset-top, 0px));
+      top: calc(126px + env(safe-area-inset-top, 0px));
       left: 50%;
       transform: translate(-50%, -10px) scale(0.88);
       background: rgba(15, 23, 42, 0.9);
@@ -719,6 +752,9 @@
         <div class="hud-distance-main" id="hudDistance">0 公尺</div>
         <div class="hud-best-sub" id="hudBest">最高 0 公尺</div>
         <div class="hud-energy hidden" id="hudEnergy">能量 0</div>
+        <div class="energy-gauge hidden" id="energyGauge" role="progressbar" aria-label="無限模式能量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="energy-gauge-fill" id="energyGaugeFill"></div>
+        </div>
         <div class="hud-note hidden" id="hudNote">自訂參數・不計紀錄</div>
       </div>
 
@@ -977,7 +1013,12 @@
       ORB_CHANCE: 0.7,                // 每組地形出現能量球的機率
       ORB_POINTS: 10,
       DODGE_POINTS: 5,                // 通過一個障礙的加分
-      MAX_MULTIPLIER: 5
+      MAX_MULTIPLIER: 5,
+
+      GAUGE_MAX: 100,                 // 能量球得分（含連擊倍率）集滿此值進入無限模式
+      INFINITE_SECONDS: 6,            // 無限模式約略持續秒數
+      INFINITE_SPEED_MULT: 1.6,       // 無限模式速度倍率
+      INFINITE_BUFFER_SECONDS: 1.6    // 結束後到下一個障礙的緩衝時間（依速度換算距離）
     };
 
     const DIFFICULTY_PRESETS = {
@@ -1268,6 +1309,8 @@
     const btnRestart = document.getElementById('btnRestart');
     const btnEndHome = document.getElementById('btnEndHome');
     const hudEnergy = document.getElementById('hudEnergy');
+    const energyGauge = document.getElementById('energyGauge');
+    const energyGaugeFill = document.getElementById('energyGaugeFill');
     const hudNote = document.getElementById('hudNote');
     const endEnergy = document.getElementById('endEnergy');
     const tutorialHint = document.getElementById('tutorialHint');
@@ -1356,6 +1399,11 @@
       energy: 0,
       combo: 0,
       maxCombo: 0,
+      gauge: 0,
+      infinite: false,
+      infiniteStartX: 0,
+      infiniteEndX: 0,
+      clearUntilX: -Infinity,   // 此座標之前不放障礙與強磁
       orbs: [],
       tutorial: false,
       tutorialSpike: null,
@@ -1748,8 +1796,58 @@
       while (state.generatedEndX < targetAheadX) {
         const firstNew = state.segments.length;
         generateNextPattern();
+        clearHazards();
         placeOrb(state.segments.slice(firstNew));
       }
+    }
+
+    function clearHazards() {
+      state.obstacles = state.obstacles.filter((o) => o.x1 >= state.clearUntilX);
+      state.magnets = state.magnets.filter((m) => m.x - m.pullR >= state.clearUntilX);
+    }
+
+    // ---------- 能量量表與無限模式 ----------
+    function setGauge(ratio) {
+      const r = Math.max(0, Math.min(1, ratio));
+      energyGaugeFill.style.transform = `scaleX(${r})`;
+      energyGauge.setAttribute('aria-valuenow', String(Math.round(r * 100)));
+    }
+
+    function startInfinite() {
+      const b = state.ball;
+      const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.NORMAL;
+      const baseSpeed = Math.min(preset.maxSpeed, preset.baseSpeed + state.distanceMeters * preset.accelPerMeter);
+      const length = baseSpeed * CONFIG.INFINITE_SPEED_MULT * CONFIG.INFINITE_SECONDS;
+
+      state.infinite = true;
+      state.gauge = 0;
+      state.infiniteStartX = state.cameraX;
+      state.infiniteEndX = state.cameraX + length;
+      state.clearUntilX = state.infiniteEndX + baseSpeed * CONFIG.INFINITE_BUFFER_SECONDS;
+      b.lockedMagnet = null;
+      clearHazards();
+
+      energyGauge.classList.add('active');
+      setGauge(1);
+      showBanner('無限模式！');
+      sound.playMilestone();
+      spawnShockwave(b.x, b.y, '#fde047', 160);
+      spawnParticles(b.x, b.y, '#fde047', 24, 1.4);
+    }
+
+    function updateInfinite() {
+      if (!state.infinite) return;
+      const total = state.infiniteEndX - state.infiniteStartX;
+      const remain = state.infiniteEndX - state.cameraX;
+      if (remain > 0) {
+        setGauge(remain / total);
+        return;
+      }
+      state.infinite = false;
+      energyGauge.classList.remove('active');
+      setGauge(0);
+      showBanner('恢復正常');
+      state.milestoneTimer = 1.0;
     }
 
     // 能量球：放在避開尖刺與強磁的位置（下軌、上軌或半空）
@@ -1801,14 +1899,23 @@
           orb.taken = true;
           state.combo += 1;
           state.maxCombo = Math.max(state.maxCombo, state.combo);
-          state.energy += CONFIG.ORB_POINTS * getMultiplier();
+          const gain = CONFIG.ORB_POINTS * getMultiplier();
+          state.energy += gain;
           updateEnergyHUD();
           sound.playOrb();
           spawnParticles(orb.x, orbY, '#fde047', 10, 0.8);
+          // 無限模式中吃到的能量球只加分，不累積量表
+          if (!state.infinite) {
+            state.gauge += gain;
+            if (state.gauge >= CONFIG.GAUGE_MAX) startInfinite();
+            else setGauge(state.gauge / CONFIG.GAUGE_MAX);
+          }
         } else if (orb.x < b.x - b.r - 30) {
-          orb.missed = true;     // 漏接：連擊歸零
-          state.combo = 0;
-          updateEnergyHUD();
+          orb.missed = true;
+          if (!state.infinite) {   // 漏接：連擊歸零（無限模式中不扣）
+            state.combo = 0;
+            updateEnergyHUD();
+          }
         }
       }
 
@@ -2046,6 +2153,11 @@
       state.particles = [];
       state.orbs = [];
       state.energy = 0;
+      state.gauge = 0;
+      state.infinite = false;
+      state.clearUntilX = -Infinity;
+      energyGauge.classList.remove('active');
+      setGauge(0);
       state.combo = 0;
       state.maxCombo = 0;
       state.recordAnnounced = false;
@@ -2109,6 +2221,7 @@
       state.status = 'PLAYING';
       state.runCustom = isCustomTuning();
       hudEnergy.classList.remove('hidden');
+      energyGauge.classList.remove('hidden');
       updateCustomNote();
       state.paused = false;
       state.pausedBySettings = false;
@@ -2127,6 +2240,7 @@
       state.status = 'START';
       resetWorld();
       hudEnergy.classList.add('hidden');
+      energyGauge.classList.add('hidden');
       updateCustomNote();
       state.paused = false;
       state.pausedBySettings = false;
@@ -2267,6 +2381,10 @@
         } else {
           effectiveTargetSpeed = baseTargetSpeed * 0.48;
         }
+      }
+
+      if (state.infinite) {
+        effectiveTargetSpeed = baseTargetSpeed * CONFIG.INFINITE_SPEED_MULT;
       }
 
       const speedLerpRate = slopeType === 'UP' && !isMagnetizedToRail ? 3.2 : 5.5;
@@ -2545,6 +2663,7 @@
       }
 
       updateScoring();
+      updateInfinite();
 
       // 新手引導：接近第一個尖刺時暫停，等玩家點擊
       const spike = state.tutorialSpike;
@@ -3018,6 +3137,33 @@
       }
     }
 
+    function drawInfiniteEffect() {
+      if (!state.infinite) return;
+      const scr = worldToScreen(state.ball.x, state.ball.y);
+      const r = state.ball.r * viewScale;
+      ctx.save();
+      // 速度線
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+      ctx.lineWidth = 2 * viewScale;
+      for (let i = 0; i < 14; i++) {
+        const y = ((i * 97) % 100) / 100 * viewHeight;
+        const len = (50 + (i % 4) * 22) * viewScale;
+        const span = viewWidth + len;
+        const x = span - ((state.time * (620 + (i % 3) * 180) + i * 173) % span);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - len, y);
+        ctx.stroke();
+      }
+      // 球體金色光環
+      ctx.beginPath();
+      ctx.arc(scr.x, scr.y, r * (1.65 + Math.sin(state.time * 14) * 0.12), 0, Math.PI * 2);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.5 * viewScale;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function drawBall() {
       const b = state.ball;
       const isN = b.polarity === 'N';
@@ -3156,6 +3302,7 @@
       drawRecordLine();
       drawOrbs();
       drawBall();
+      drawInfiniteEffect();
       drawEffects();
 
       ctx.restore();
