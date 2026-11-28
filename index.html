@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>磁力滾球</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="icon.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Magroll" />
   <style>
     /* ==========================================================================
        全域樣式與手機直向／橫向自適應版面
@@ -19,8 +16,8 @@
       --s-dark: #0369a1;
       --s-glow: rgba(0, 170, 255, 0.6);
       --bg-dark: #070b14;
-      --panel-bg: rgba(15, 23, 42, 0.84);
-      --panel-border: rgba(148, 163, 184, 0.24);
+      --panel-bg: rgba(15, 23, 42, 0.86);
+      --panel-border: rgba(148, 163, 184, 0.28);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
@@ -59,15 +56,16 @@
       touch-action: none;
     }
 
-    /* 頂部資訊與功能列（預留安全邊距） */
+    /* 頂部資訊與功能列（預留手機安全邊距） */
     .hud-top {
       position: absolute;
       top: calc(14px + env(safe-area-inset-top, 0px));
-      left: calc(16px + env(safe-area-inset-left, 0px));
-      right: calc(16px + env(safe-area-inset-right, 0px));
+      left: calc(14px + env(safe-area-inset-left, 0px));
+      right: calc(14px + env(safe-area-inset-right, 0px));
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 8px;
       pointer-events: none;
       z-index: 10;
     }
@@ -77,15 +75,17 @@
       flex-direction: column;
       gap: 2px;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+      min-width: 0;
     }
 
     .hud-distance-main {
-      font-size: clamp(30px, 7vw, 42px);
+      font-size: clamp(26px, 6.5vw, 40px);
       font-weight: 900;
       line-height: 1.05;
       color: #ffffff;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.02em;
+      white-space: nowrap;
     }
 
     .hud-best-sub {
@@ -93,55 +93,94 @@
       font-weight: 700;
       color: #7dd3fc;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .hud-actions {
       display: flex;
-      gap: 10px;
+      align-items: center;
+      gap: 8px;
       pointer-events: auto;
+      flex-shrink: 0;
     }
 
+    /* 加大高質感向量圖示按鈕 */
     .icon-btn {
-      width: 44px;
-      height: 44px;
-      background: var(--panel-bg);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--panel-border);
-      color: var(--text-main);
-      border-radius: 14px;
-      font-size: 18px;
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(160deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.94));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(148, 163, 184, 0.32);
+      color: #f1f5f9;
+      border-radius: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+      text-decoration: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.14);
+      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .icon-btn svg {
+      width: 25px;
+      height: 25px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
     }
 
     .icon-btn:active {
-      transform: scale(0.92);
+      transform: scale(0.91);
     }
 
     .icon-btn.active {
       border-color: #38bdf8;
-      background: rgba(14, 116, 144, 0.55);
+      color: #38bdf8;
+      background: linear-gradient(160deg, rgba(14, 116, 144, 0.65), rgba(15, 23, 42, 0.95));
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      position: relative;
+      z-index: 26;
     }
 
-    /* 可收合參數微調面板（全繁體中文） */
+    .icon-btn.hidden {
+      display: none;
+    }
+
+    /* 開啟設定時的背景壓暗遮罩 */
+    .settings-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 8, 18, 0.56);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      z-index: 22;
+      transition: opacity 0.2s ease;
+    }
+
+    .settings-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 可收合參數與規則設定面板 */
     .tuning-panel {
       position: absolute;
-      top: calc(68px + env(safe-area-inset-top, 0px));
-      right: calc(16px + env(safe-area-inset-right, 0px));
-      width: min(290px, calc(100vw - 32px));
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(56, 189, 248, 0.38);
-      border-radius: 18px;
-      padding: 14px 16px;
-      z-index: 15;
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+      top: calc(76px + env(safe-area-inset-top, 0px));
+      right: calc(14px + env(safe-area-inset-right, 0px));
+      width: min(312px, calc(100vw - 28px));
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 20px;
+      padding: 16px;
+      z-index: 25;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.68);
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
 
@@ -156,14 +195,14 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
     }
 
     .tuning-title {
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 800;
-      color: #e2e8f0;
+      color: #f8fafc;
     }
 
     .tuning-header-btns {
@@ -173,17 +212,34 @@
 
     .mini-btn {
       font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 9px;
+      font-weight: 800;
+      padding: 6px 11px;
+      border-radius: 10px;
       border: 1px solid rgba(56, 189, 248, 0.45);
       background: rgba(56, 189, 248, 0.16);
       color: #e0f2fe;
       cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .mini-btn.alt-active {
+      border-color: rgba(251, 191, 36, 0.65);
+      background: rgba(245, 158, 11, 0.22);
+      color: #fde68a;
     }
 
     .mini-btn:active {
       transform: scale(0.95);
+    }
+
+    .tuning-switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #cbd5e1;
     }
 
     .tuning-row {
@@ -224,16 +280,16 @@
       align-items: center;
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
       font-size: 13px;
       font-weight: 700;
       color: #cbd5e1;
     }
 
-    /* 每 100 m 里程碑提示 */
+    /* 每 100 公尺里程碑提示 */
     .milestone-banner {
       position: absolute;
-      top: calc(74px + env(safe-area-inset-top, 0px));
+      top: calc(80px + env(safe-area-inset-top, 0px));
       left: 50%;
       transform: translate(-50%, -10px) scale(0.88);
       background: rgba(15, 23, 42, 0.9);
@@ -270,8 +326,8 @@
     }
 
     .polarity-btn {
-      width: 92px;
-      height: 92px;
+      width: 94px;
+      height: 94px;
       border-radius: 50%;
       border: 3px solid rgba(255, 255, 255, 0.45);
       color: #ffffff;
@@ -299,11 +355,11 @@
       transform: scale(0.9);
     }
 
-    /* 首頁與結束畫面覆蓋層（極簡純中文） */
+    /* 首頁、暫停與結束畫面覆蓋層 */
     .overlay-screen {
       position: absolute;
       inset: 0;
-      background: rgba(6, 10, 19, 0.72);
+      background: rgba(6, 10, 19, 0.74);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       display: flex;
@@ -322,15 +378,15 @@
     .modal-card {
       width: min(380px, 100%);
       background: linear-gradient(165deg, rgba(15, 23, 42, 0.96), rgba(10, 16, 30, 0.98));
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      border: 1px solid rgba(148, 163, 184, 0.26);
       border-radius: 28px;
-      padding: 30px 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
     }
 
     .game-title {
@@ -350,9 +406,9 @@
     }
 
     .rule-tag {
-      padding: 7px 14px;
+      padding: 7px 13px;
       border-radius: 999px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 800;
       letter-spacing: 0.04em;
       background: rgba(30, 41, 59, 0.85);
@@ -402,17 +458,23 @@
     }
 
     .primary-btn {
+      flex: 1;
       width: 100%;
-      padding: 16px 24px;
-      border-radius: 20px;
+      height: 58px;
+      padding: 0 20px;
+      border-radius: 18px;
       border: none;
       font-size: 20px;
       font-weight: 900;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
       color: #ffffff;
       background: linear-gradient(135deg, #ff3355 0%, #6366f1 50%, #00aaff 100%);
       box-shadow: 0 12px 28px rgba(99, 102, 241, 0.45);
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
       transition: transform 0.1s ease, filter 0.18s ease;
     }
 
@@ -420,12 +482,104 @@
       transform: scale(0.96);
     }
 
-    /* 結算畫面專用樣式 */
+    /* 主按鈕與無文字圖示按鈕並排對齊列 */
+    .modal-primary-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .modal-icon-btn {
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+      border-radius: 18px;
+      background: rgba(30, 41, 59, 0.88);
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .modal-icon-btn svg {
+      width: 25px;
+      height: 25px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .modal-icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    .modal-icon-btn.tree-link {
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+
+    /* 暫停彈窗等寬次要按鈕列（與上方主按鈕同寬） */
+    .modal-action-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .modal-nav-btn {
+      flex: 1;
+      height: 54px;
+      border-radius: 16px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .modal-nav-btn svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .modal-nav-btn:active {
+      transform: scale(0.93);
+    }
+
+    .modal-nav-btn.tree-link {
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+
+    /* 結算與暫停標題樣式 */
     .end-status-title {
       font-size: 36px;
       font-weight: 900;
       letter-spacing: 0.12em;
       color: #fca5a5;
+    }
+
+    .pause-status-title {
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: #7dd3fc;
     }
 
     .new-record-badge {
@@ -443,7 +597,7 @@
     }
 
     .end-distance-big {
-      font-size: 48px;
+      font-size: 46px;
       font-weight: 900;
       color: #ffffff;
       line-height: 1.05;
@@ -470,19 +624,69 @@
       </div>
 
       <div class="hud-actions">
-        <button class="icon-btn" id="btnMute" aria-label="音效開關">🔊</button>
-        <button class="icon-btn" id="btnTuning" aria-label="參數微調">⚙️</button>
+        <!-- 重來鍵 -->
+        <button class="icon-btn hidden" id="btnHudRestart" aria-label="重來">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <!-- 暫停鍵 -->
+        <button class="icon-btn hidden" id="btnPause" aria-label="暫停">
+          <svg viewBox="0 0 24 24">
+            <rect x="6" y="4" width="4" height="16" rx="1.5" />
+            <rect x="14" y="4" width="4" height="16" rx="1.5" />
+          </svg>
+        </button>
+
+        <!-- 音量鍵（自繪向量喇叭圖示） -->
+        <button class="icon-btn" id="btnMute" aria-label="音量">
+          <svg id="iconSoundOn" viewBox="0 0 24 24">
+            <path d="M11 5L6 9H3v6h3l5 4V5z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M18.5 5.5a9.5 9.5 0 0 1 0 13" />
+          </svg>
+          <svg id="iconSoundOff" viewBox="0 0 24 24" style="display: none;">
+            <path d="M11 5L6 9H3v6h3l5 4V5z" />
+            <line x1="21" y1="9" x2="15" y2="15" />
+            <line x1="15" y1="9" x2="21" y2="15" />
+          </svg>
+        </button>
+
+        <!-- 設定鍵（自繪向量精密齒輪圖示） -->
+        <button class="icon-btn" id="btnTuning" aria-label="設定">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
       </div>
     </div>
 
-    <!-- 可收合參數微調面板 -->
+    <!-- 開啟設定時的背景壓暗遮罩 -->
+    <div class="settings-backdrop hidden" id="settingsBackdrop"></div>
+
+    <!-- 可收合參數與規則設定面板 -->
     <div class="tuning-panel hidden" id="tuningPanel">
       <div class="tuning-header">
-        <span class="tuning-title">參數微調</span>
+        <span class="tuning-title">遊戲設定</span>
         <div class="tuning-header-btns">
           <button class="mini-btn" id="btnWidthMode">動態寬度</button>
           <button class="mini-btn" id="btnResetTuning">重設</button>
         </div>
+      </div>
+
+      <!-- 設定 1：切換同極相吸 / 異極相吸 -->
+      <div class="tuning-switch-row">
+        <span>磁力規則</span>
+        <button class="mini-btn" id="btnRuleMode">異極相吸</button>
+      </div>
+
+      <!-- 設定 2：切換上下軌道極性固定（上紅下藍） / 隨機變換 -->
+      <div class="tuning-switch-row">
+        <span>軌道極性</span>
+        <button class="mini-btn" id="btnTrackColorMode">隨機變換</button>
       </div>
 
       <div class="tuning-row">
@@ -507,7 +711,7 @@
       </div>
     </div>
 
-    <!-- 每 100 m 里程碑提示 -->
+    <!-- 每 100 公尺里程碑提示 -->
     <div class="milestone-banner" id="milestoneBanner">100 公尺</div>
 
     <!-- 底部中央大型磁極按鈕（只顯示 N 或 S） -->
@@ -521,14 +725,57 @@
         <h1 class="game-title">磁力滾球</h1>
 
         <div class="rule-tags">
-          <span class="rule-tag"><span class="tag-dot-n"></span><span class="tag-dot-s"></span>異極相吸</span>
-          <span class="rule-tag">同極彈跳</span>
+          <span class="rule-tag" id="tagAttractRule"><span class="tag-dot-n"></span><span class="tag-dot-s"></span>異極相吸</span>
+          <span class="rule-tag" id="tagRepelRule">同極彈跳</span>
           <span class="rule-tag"><span class="tag-dot-gray"></span>灰軌無磁</span>
         </div>
 
         <div class="record-pill hidden" id="startBestPill">最高 0 公尺</div>
 
-        <button class="primary-btn" id="btnStart">開始</button>
+        <!-- 開始鈕與無文字入口網樹狀圖示並排 -->
+        <div class="modal-primary-row">
+          <button class="primary-btn" id="btnStart">開始</button>
+          <a class="modal-icon-btn tree-link" href="https://linktr.ee/wei508" target="_blank" rel="noopener noreferrer" aria-label="入口網" title="入口網">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 2L6 9h4l-3 6h10l-3-6h4L12 2z" />
+              <line x1="12" y1="15" x2="12" y2="22" />
+              <line x1="8" y1="22" x2="16" y2="22" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 暫停畫面 -->
+    <div class="overlay-screen hidden" id="pauseScreen">
+      <div class="modal-card">
+        <div class="pause-status-title">已暫停</div>
+        <button class="primary-btn" id="btnResume">繼續</button>
+
+        <div class="modal-action-row">
+          <button class="modal-nav-btn" id="btnPauseRestart" aria-label="重來" title="重來">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+
+          <button class="modal-nav-btn" id="btnPauseHome" aria-label="首頁" title="首頁">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9.5V20h14V9.5" />
+              <path d="M9.5 20v-6h5v6" />
+            </svg>
+          </button>
+
+          <a class="modal-nav-btn tree-link" href="https://linktr.ee/wei508" target="_blank" rel="noopener noreferrer" aria-label="入口網" title="入口網">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 2L6 9h4l-3 6h10l-3-6h4L12 2z" />
+              <line x1="12" y1="15" x2="12" y2="22" />
+              <line x1="8" y1="22" x2="16" y2="22" />
+            </svg>
+          </a>
+        </div>
       </div>
     </div>
 
@@ -539,7 +786,27 @@
         <div class="new-record-badge hidden" id="newRecordBadge">新紀錄！</div>
         <div class="end-distance-big" id="endDistance">0 公尺</div>
         <div class="end-best-text" id="endBest">最高 0 公尺</div>
-        <button class="primary-btn" id="btnRestart">再玩一次</button>
+
+        <!-- 再玩一次鈕與無文字首頁、入口網圖示並排 -->
+        <div class="modal-primary-row">
+          <button class="primary-btn" id="btnRestart">再玩一次</button>
+
+          <button class="modal-icon-btn" id="btnEndHome" aria-label="首頁" title="首頁">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9.5V20h14V9.5" />
+              <path d="M9.5 20v-6h5v6" />
+            </svg>
+          </button>
+
+          <a class="modal-icon-btn tree-link" href="https://linktr.ee/wei508" target="_blank" rel="noopener noreferrer" aria-label="入口網" title="入口網">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 2L6 9h4l-3 6h10l-3-6h4L12 2z" />
+              <line x1="12" y1="15" x2="12" y2="22" />
+              <line x1="8" y1="22" x2="16" y2="22" />
+            </svg>
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -547,15 +814,16 @@
   <script>
     /**
      * ============================================================================
-     * 《磁力滾球》手機最佳化 2.5D 斜坡物理引擎
+     * 《磁力滾球》手機最佳化 2.5D 多坡度物理引擎
      * 核心機制：
-     * 1. 全程連續上下軌道：不同寬度區間以平滑斜坡銜接，無斷裂坑洞；灰黑色無磁軌道
-     *    不具吸力與斥力，需在進入前於磁力軌道提前起跳飛越障礙。
-     * 2. 距離衰減磁力場：標準／窄軌上異極吸力足以克服重力並貼穩天花板；寬軌上切換磁極
-     *    會將球往上拉扯至約 60%～75% 高度（伴隨閃爍張力磁力線），因距離過遠無法完全克服
-     *    重力而在頂點停頓後弧線落回下軌。
-     * 3. 強力磁鐵核心：金屬電磁線圈搭配紅/藍極性環與脈衝磁場波；異極靠近會直接吸住不放
-     *    並隨畫面捲動被拖向螢幕左側，必須主動切換成同極才能斥力爆破脫離。
+     * 1. 多坡度連續軌道（下坡 / 平坦 / 上坡）：
+     *    - 下坡：重力自然助推加速。
+     *    - 平坦：穩定高速巡航。
+     *    - 上坡：重力會拉住未吸附的球體使其減速，必須吸附在上下磁力軌道上才能藉由
+     *      磁力牽引穩健爬升。
+     * 2. 可切換磁力規則與軌道配置：
+     *    - 設定可切換「異極相吸 / 同極相吸」以及「隨機變換 / 上紅下藍固定」。
+     * 3. 距離衰減磁力場 ＋ 灰黑色無磁軌道 ＋ 強力磁鐵核心。
      * ============================================================================
      */
 
@@ -563,19 +831,21 @@
     // 1. 物理與遊戲參數設定
     // ============================================================================
     const CONFIG = {
-      SLOPE_DEG: 8.2,                 // 左上往右下斜坡傾斜角（度）
+      SLOPE_DOWN_DEG: 8.2,            // 下坡傾斜角（度）
+      SLOPE_FLAT_DEG: 0.0,            // 平坦水平角（度）
+      SLOPE_UP_DEG: -6.8,             // 上坡仰角（度，需靠磁力牽引爬升）
+
       GRAVITY: 1415,                  // 重力加速度
-      BASE_SPEED: 365,                // 初始沿斜坡滾動速度
+      BASE_SPEED: 365,                // 初始滾動速度
       MAX_SPEED: 810,                 // 最大滾動速度
       SPEED_ACCEL_PER_METER: 0.55,    // 每公尺速度成長量
       PIXELS_PER_METER: 28,           // 像素與公尺換算比例
 
       BALL_RADIUS: 18,                // 磁力球半徑
-      REPEL_IMPULSE: 635,             // 同極相斥彈跳初速（精準調校寬軌爬升 60%～75% 高度）
+      REPEL_IMPULSE: 635,             // 相斥彈跳初速
       MAG_MAX_ACCEL: 2520,            // 零距離貼近時的最大磁力加速度
       MAG_FALLOFF_DIST: 142,          // 磁力平方反比衰減特徵距離
       MAG_PULL_RANGE: 420,            // 磁力感應與張力線顯示距離
-      MAG_CAPTURE_DIST: 28,           // 貼軌吸附捕捉距離
 
       WIDTH_STANDARD: 248,            // 標準上下軌道間距（吸得住天花板）
       WIDTH_NARROW: 172,              // 窄軌上下軌道間距（高速切換）
@@ -584,14 +854,13 @@
       COYOTE_TIME: 0.11,              // 離軌寬容時間（秒）
       INPUT_BUFFER_TIME: 0.14,        // 提前按鍵緩衝時間（秒）
 
-      MIN_LOOKAHEAD_UNITS: 540,       // 橫向模式下球前方至少保留的世界可視距離
-      STORAGE_KEY: 'magroll_best_meters_zh_v2'
+      MIN_LOOKAHEAD_UNITS: 540,       // 球前方至少保留的世界可視預判距離
+      STORAGE_KEY: 'magroll_best_meters_zh_v3'
     };
 
-    const SLOPE_RAD = (CONFIG.SLOPE_DEG * Math.PI) / 180;
-    const COS_SLOPE = Math.cos(SLOPE_RAD);
-    const SIN_SLOPE = Math.sin(SLOPE_RAD);
-    const PERP_GRAVITY = CONFIG.GRAVITY * COS_SLOPE;
+    const RAD_DOWN = (CONFIG.SLOPE_DOWN_DEG * Math.PI) / 180;
+    const RAD_FLAT = 0;
+    const RAD_UP = (CONFIG.SLOPE_UP_DEG * Math.PI) / 180;
 
     // ============================================================================
     // 2. Web Audio 音效合成系統
@@ -780,22 +1049,38 @@
 
     const hudDistance = document.getElementById('hudDistance');
     const hudBest = document.getElementById('hudBest');
+    const btnHudRestart = document.getElementById('btnHudRestart');
+    const btnPause = document.getElementById('btnPause');
     const btnMute = document.getElementById('btnMute');
+    const iconSoundOn = document.getElementById('iconSoundOn');
+    const iconSoundOff = document.getElementById('iconSoundOff');
     const btnTuning = document.getElementById('btnTuning');
+
+    const settingsBackdrop = document.getElementById('settingsBackdrop');
     const tuningPanel = document.getElementById('tuningPanel');
     const btnWidthMode = document.getElementById('btnWidthMode');
     const btnResetTuning = document.getElementById('btnResetTuning');
+    const btnRuleMode = document.getElementById('btnRuleMode');
+    const btnTrackColorMode = document.getElementById('btnTrackColorMode');
     const sliderWidth = document.getElementById('sliderWidth');
-    const sliderMag = document.getElementById('sliderMag');
     const valWidthMult = document.getElementById('valWidthMult');
+    const sliderMag = document.getElementById('sliderMag');
     const valMagStrength = document.getElementById('valMagStrength');
     const btnPanelMute = document.getElementById('btnPanelMute');
+
     const milestoneBanner = document.getElementById('milestoneBanner');
     const btnPolarity = document.getElementById('btnPolarity');
 
     const startScreen = document.getElementById('startScreen');
+    const tagAttractRule = document.getElementById('tagAttractRule');
+    const tagRepelRule = document.getElementById('tagRepelRule');
     const startBestPill = document.getElementById('startBestPill');
     const btnStart = document.getElementById('btnStart');
+
+    const pauseScreen = document.getElementById('pauseScreen');
+    const btnResume = document.getElementById('btnResume');
+    const btnPauseRestart = document.getElementById('btnPauseRestart');
+    const btnPauseHome = document.getElementById('btnPauseHome');
 
     const gameOverScreen = document.getElementById('gameOverScreen');
     const endOutcomeTitle = document.getElementById('endOutcomeTitle');
@@ -803,38 +1088,39 @@
     const endDistance = document.getElementById('endDistance');
     const endBest = document.getElementById('endBest');
     const btnRestart = document.getElementById('btnRestart');
-
-    let viewWidth = window.innerWidth;
-    let viewHeight = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let viewScale = 1;
-
-    function loadBestMeters() {
-      try {
-        const val = parseInt(localStorage.getItem(CONFIG.STORAGE_KEY) || '0', 10);
-        return Number.isFinite(val) && val > 0 ? val : 0;
-      } catch (e) {
-        return 0;
-      }
-    }
-
-    function saveBestMeters(meters) {
-      try {
-        localStorage.setItem(CONFIG.STORAGE_KEY, String(meters));
-      } catch (e) {}
-    }
+    const btnEndHome = document.getElementById('btnEndHome');
 
     const tuning = {
       dynamicWidth: true,
+      sameColorAttracts: false,
+      fixedTrackPolarity: false,
       widthMult: 1.0,
       magStrength: 1.0
     };
 
+    function loadBestMeters() {
+      try {
+        const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+        const val = parseInt(raw, 10);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch (err) {
+        return 0;
+      }
+    }
+
+    function saveBestMeters(val) {
+      try {
+        localStorage.setItem(CONFIG.STORAGE_KEY, String(val));
+      } catch (err) {}
+    }
+
     const state = {
       status: 'START', // 'START' | 'PLAYING' | 'GAMEOVER'
+      paused: false,
+      pausedBySettings: false,
       time: 0,
-      cameraS: 0,
-      cameraU: -110,
+      cameraX: 0,
+      cameraY: 0,
       speed: CONFIG.BASE_SPEED,
       distanceMeters: 0,
       bestMeters: loadBestMeters(),
@@ -842,28 +1128,13 @@
       milestoneTimer: 0,
       shakeTimer: 0,
       shakeIntensity: 0,
-      flashAlpha: 0,
-      flashColor: '#ffffff',
       outcomeText: '撞毀',
 
-      ball: {
-        s: 0,
-        u: -CONFIG.BALL_RADIUS,
-        velU: 0,
-        r: CONFIG.BALL_RADIUS,
-        polarity: 'N',          // 'N' (紅) | 'S' (藍)
-        attached: 'BOTTOM',     // 'BOTTOM' | 'TOP' | null
-        coyoteTimer: 0,
-        lastAttached: 'BOTTOM',
-        bufferTimer: 0,
-        rotation: 0,
-        squashX: 1,
-        squashY: 1,
-        lockedMagnet: null,
-        magnetCooldown: 0,
-        immuneMagnetId: -1,
-        trail: []
-      },
+      generatedEndX: -300,
+      generatedEndY: 0,
+      generatedBaseWidth: CONFIG.WIDTH_STANDARD,
+      nextMagnetId: 1,
+      patternCount: 0,
 
       segments: [],
       obstacles: [],
@@ -871,100 +1142,329 @@
       particles: [],
       shockwaves: [],
       bgLines: [],
-      generatedUntilS: 0,
-      patternCount: 0,
-      nextMagnetId: 1
+
+      ball: {
+        x: 0,
+        y: 0,
+        vy: 0,
+        r: CONFIG.BALL_RADIUS,
+        polarity: 'N',
+        attached: 'BOTTOM', // 'BOTTOM' | 'TOP' | null
+        lastAttached: 'BOTTOM',
+        coyoteTimer: 0,
+        bufferTimer: 0,
+        rotation: 0,
+        squashX: 1,
+        squashY: 1,
+        trail: [],
+        lockedMagnet: null,
+        magnetCooldown: 0,
+        immuneMagnetId: -1
+      }
     };
 
     // ============================================================================
-    // 4. 畫布尺寸與手機視野縮放計算
+    // 4. 手機直向／橫向響應式視野縮放系統
     // ============================================================================
+    let dpr = 1;
+    let viewWidth = window.innerWidth;
+    let viewHeight = window.innerHeight;
+    let viewScale = 1;
+    let anchorScreenX = 0;
+    let anchorScreenY = 0;
+
     function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       viewWidth = window.innerWidth;
       viewHeight = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      canvas.width = Math.floor(viewWidth * dpr);
-      canvas.height = Math.floor(viewHeight * dpr);
+      canvas.width = Math.round(viewWidth * dpr);
+      canvas.height = Math.round(viewHeight * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const isPortrait = viewHeight > viewWidth;
+      const isPortrait = viewHeight >= viewWidth;
       if (isPortrait) {
-        // 手機直向：放大中間賽道比例，減少上下留白並維持足夠前方預判距離
-        const targetTrackScreenH = Math.min(viewHeight * 0.34, 270);
-        const heightBasedScale = targetTrackScreenH / CONFIG.WIDTH_STANDARD;
-        const widthBasedScale = (viewWidth * 0.80) / 430;
-        viewScale = Math.min(1.12, Math.max(0.76, Math.min(heightBasedScale, widthBasedScale * 1.08)));
+        // 手機直向：放大中間主賽道並減少上下過多留白，同時保留充足前方預判視野
+        anchorScreenX = viewWidth * 0.20;
+        anchorScreenY = viewHeight * 0.48;
+        const heightScale = viewHeight / 620;
+        const widthScale = (viewWidth - anchorScreenX) / 410;
+        viewScale = Math.max(0.76, Math.min(1.22, Math.min(heightScale, widthScale)));
       } else {
-        const ballAnchorRatio = 0.28;
-        const availableForwardPx = viewWidth * (1 - ballAnchorRatio);
-        viewScale = Math.min(1.12, Math.max(0.68, availableForwardPx / CONFIG.MIN_LOOKAHEAD_UNITS));
+        anchorScreenX = viewWidth * 0.24;
+        anchorScreenY = viewHeight * 0.50;
+        const heightScale = viewHeight / 640;
+        const lookaheadScale = (viewWidth - anchorScreenX) / CONFIG.MIN_LOOKAHEAD_UNITS;
+        viewScale = Math.max(0.78, Math.min(1.22, Math.min(heightScale, lookaheadScale)));
       }
     }
 
     window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', resizeCanvas);
     resizeCanvas();
 
-    // 世界座標 (s: 沿斜坡距離, u: 垂直軌道偏移) -> 螢幕像素座標 (x, y)
-    function worldToScreen(s, u) {
-      const ds = s - state.cameraS;
-      const du = u - state.cameraU;
-      const isPortrait = viewHeight > viewWidth;
-      const anchorX = viewWidth * (isPortrait ? 0.20 : 0.28);
-      const anchorY = viewHeight * (isPortrait ? 0.45 : 0.47);
-
-      const wx = ds * COS_SLOPE - du * SIN_SLOPE;
-      const wy = ds * SIN_SLOPE + du * COS_SLOPE;
-
+    function worldToScreen(wx, wy) {
       return {
-        x: anchorX + wx * viewScale,
-        y: anchorY + wy * viewScale
+        x: anchorScreenX + (wx - state.cameraX) * viewScale,
+        y: anchorScreenY + (wy - state.cameraY) * viewScale
       };
     }
 
     // ============================================================================
-    // 5. 特效與介面更新輔助函式
+    // 5. 磁極互動規則與連續多坡度賽道生成
     // ============================================================================
-    function getEffectiveWidth(baseWidth) {
-      return baseWidth * tuning.widthMult;
+    function isAttracting(ballPol, targetPol) {
+      if (targetPol !== 'N' && targetPol !== 'S') return false;
+      return tuning.sameColorAttracts ? ballPol === targetPol : ballPol !== targetPol;
     }
 
-    function randomPolarity(excludePol = null) {
-      if (excludePol === 'N') return 'S';
-      if (excludePol === 'S') return 'N';
-      return Math.random() < 0.5 ? 'N' : 'S';
+    function isRepelling(ballPol, targetPol) {
+      if (targetPol !== 'N' && targetPol !== 'S') return false;
+      return tuning.sameColorAttracts ? ballPol !== targetPol : ballPol === targetPol;
     }
 
-    function getSegmentAt(s) {
+    function getAttractingBallPolarityFor(targetPol) {
+      if (targetPol !== 'N' && targetPol !== 'S') return 'N';
+      if (tuning.sameColorAttracts) return targetPol;
+      return targetPol === 'N' ? 'S' : 'N';
+    }
+
+    function randomPolarity(exclude = null) {
+      if (!exclude) return Math.random() < 0.5 ? 'N' : 'S';
+      return exclude === 'N' ? 'S' : 'N';
+    }
+
+    function getEffectiveWidth(baseW) {
+      return baseW * tuning.widthMult;
+    }
+
+    function getSegmentAt(x) {
       for (let i = 0; i < state.segments.length; i++) {
-        const seg = state.segments[i];
-        if (s >= seg.s1 && s <= seg.s2) return seg;
+        const s = state.segments[i];
+        if (x >= s.x1 && x <= s.x2) return s;
       }
       return null;
     }
 
-    function spawnParticles(s, u, color, count = 12, speedScale = 1) {
+    function getSegBotYAt(seg, x) {
+      const span = Math.max(1, seg.x2 - seg.x1);
+      const t = Math.max(0, Math.min(1, (x - seg.x1) / span));
+      return seg.yBot1 + (seg.yBot2 - seg.yBot1) * t;
+    }
+
+    function getSegEffWidthAt(seg, x) {
+      const span = Math.max(1, seg.x2 - seg.x1);
+      const t = Math.max(0, Math.min(1, (x - seg.x1) / span));
+      const baseW = seg.baseWidth1 + (seg.baseWidth2 - seg.baseWidth1) * t;
+      return baseW * tuning.widthMult;
+    }
+
+    function getSegTopYAt(seg, x) {
+      return getSegBotYAt(seg, x) - getSegEffWidthAt(seg, x);
+    }
+
+    function appendTrackConnected(length, slopeType, widthType, bottomPol, topPol) {
+      let slopeAngle = RAD_DOWN;
+      if (slopeType === 'FLAT') slopeAngle = RAD_FLAT;
+      else if (slopeType === 'UP') slopeAngle = RAD_UP;
+
+      let targetBaseW = CONFIG.WIDTH_STANDARD;
+      if (tuning.dynamicWidth) {
+        if (widthType === 'NARROW') targetBaseW = CONFIG.WIDTH_NARROW;
+        else if (widthType === 'WIDE') targetBaseW = CONFIG.WIDTH_WIDE;
+      }
+
+      let finalBotPol = bottomPol;
+      let finalTopPol = topPol;
+      if (tuning.fixedTrackPolarity && bottomPol !== 'NONE' && topPol !== 'NONE') {
+        finalTopPol = 'N';
+        finalBotPol = 'S';
+      }
+
+      const x1 = state.generatedEndX;
+      const x2 = x1 + length;
+      const yBot1 = state.generatedEndY;
+      const yBot2 = yBot1 + length * Math.tan(slopeAngle);
+
+      const seg = {
+        x1,
+        x2,
+        yBot1,
+        yBot2,
+        baseWidth1: state.generatedBaseWidth,
+        baseWidth2: targetBaseW,
+        slopeType,
+        slopeAngle,
+        bottomPol: finalBotPol,
+        topPol: finalTopPol
+      };
+
+      state.segments.push(seg);
+      state.generatedEndX = x2;
+      state.generatedEndY = yBot2;
+      state.generatedBaseWidth = targetBaseW;
+      return seg;
+    }
+
+    function generateNextPattern() {
+      state.patternCount += 1;
+      const pIdx = state.patternCount;
+      const difficulty = Math.min(1, state.distanceMeters / 600);
+
+      // 前兩段作為平順起步安全區
+      if (pIdx === 1) {
+        appendTrackConnected(520, 'DOWN', 'STANDARD', 'S', 'N');
+        return;
+      }
+
+      const roll = Math.random();
+
+      if (roll < 0.22) {
+        // 模式 1：下坡標準軌＋地面尖刺（切極吸上天花板越過地面尖刺）
+        const bPol = randomPolarity();
+        const tPol = randomPolarity(bPol);
+        const seg = appendTrackConnected(440, 'DOWN', 'STANDARD', bPol, tPol);
+        state.obstacles.push({
+          type: 'SPIKE',
+          side: 'BOTTOM',
+          x1: seg.x1 + 150,
+          x2: seg.x1 + 290,
+          height: 30
+        });
+      } else if (roll < 0.40) {
+        // 模式 2：平坦高速巡航＋上下錯位尖刺（需先吸天花板再切回下軌）
+        const bPol = randomPolarity();
+        const tPol = randomPolarity(bPol);
+        const seg = appendTrackConnected(560, 'FLAT', 'NARROW', bPol, tPol);
+        state.obstacles.push({
+          type: 'SPIKE',
+          side: 'BOTTOM',
+          x1: seg.x1 + 110,
+          x2: seg.x1 + 230,
+          height: 28
+        });
+        state.obstacles.push({
+          type: 'SPIKE',
+          side: 'TOP',
+          x1: seg.x1 + 330,
+          x2: seg.x1 + 460,
+          height: 28
+        });
+      } else if (roll < 0.56) {
+        // 模式 3：寬軌峽谷（「吸上去但沒吸到又掉落」的高弧線拋物線飛躍）
+        const bPol = randomPolarity();
+        const tPol = randomPolarity(bPol);
+        const seg = appendTrackConnected(500, 'DOWN', 'WIDE', bPol, tPol);
+        state.obstacles.push({
+          type: 'SPIKE',
+          side: 'BOTTOM',
+          x1: seg.x1 + 170,
+          x2: seg.x1 + 330,
+          height: 32
+        });
+      } else if (roll < 0.72) {
+        // 模式 4：灰黑色無磁絕緣軌道（無吸力也無斥力，需在進入灰軌前先跳起！）
+        const entryPol = randomPolarity();
+        appendTrackConnected(220, 'DOWN', 'STANDARD', entryPol, randomPolarity(entryPol));
+        const graySeg = appendTrackConnected(340, 'FLAT', 'STANDARD', 'NONE', 'NONE');
+        state.obstacles.push({
+          type: 'SPIKE',
+          side: 'BOTTOM',
+          x1: graySeg.x1 + 75,
+          x2: graySeg.x1 + 235,
+          height: 30
+        });
+        const exitPol = randomPolarity();
+        appendTrackConnected(220, 'DOWN', 'STANDARD', exitPol, randomPolarity(exitPol));
+      } else if (roll < 0.87) {
+        // 模式 5：向上斜坡爬升段（未吸住磁力軌會大幅減速，必須吸住上下磁軌牽引爬升！）
+        const bPol = randomPolarity();
+        const tPol = randomPolarity(bPol);
+        const upSeg = appendTrackConnected(520, 'UP', 'STANDARD', bPol, tPol);
+        state.obstacles.push({
+          type: 'SPIKE',
+          side: 'BOTTOM',
+          x1: upSeg.x1 + 200,
+          x2: upSeg.x1 + 340,
+          height: 28
+        });
+        appendTrackConnected(220, 'DOWN', 'STANDARD', bPol, tPol);
+      } else {
+        // 模式 6：強力磁鐵核心或中央電漿障壁／升降閘門
+        const bPol = randomPolarity();
+        const tPol = randomPolarity(bPol);
+        const seg = appendTrackConnected(480, 'DOWN', 'STANDARD', bPol, tPol);
+
+        if (Math.random() < 0.55) {
+          const mx = seg.x1 + 250;
+          const mBot = getSegBotYAt(seg, mx);
+          const mW = getSegEffWidthAt(seg, mx);
+          const magPol = randomPolarity();
+          state.magnets.push({
+            id: state.nextMagnetId++,
+            x: mx,
+            y: mBot - mW * 0.5,
+            r: 20,
+            captureR: 62,
+            pullR: 155,
+            fieldR: 170,
+            polarity: magPol,
+            pulsePhase: Math.random()
+          });
+        } else if (difficulty > 0.25 && Math.random() < 0.5) {
+          state.obstacles.push({
+            type: 'BARRIER',
+            x1: seg.x1 + 190,
+            x2: seg.x1 + 290,
+            topRatio: 0.62,
+            botRatio: 0.38
+          });
+        } else {
+          state.obstacles.push({
+            type: 'GATE',
+            side: Math.random() < 0.5 ? 'BOTTOM' : 'TOP',
+            x1: seg.x1 + 210,
+            x2: seg.x1 + 265,
+            heightRatio: 0.56,
+            speed: 3.2 + difficulty * 1.4,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+    }
+
+    function ensureAheadGenerated() {
+      const targetAheadX = state.cameraX + 1650;
+      while (state.generatedEndX < targetAheadX) {
+        generateNextPattern();
+      }
+    }
+
+    // ============================================================================
+    // 6. 粒子、UI 狀態同步與玩家切換操作
+    // ============================================================================
+    function spawnParticles(x, y, color, count = 8, speedMult = 1) {
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = (70 + Math.random() * 210) * speedScale;
+        const spd = (70 + Math.random() * 190) * speedMult;
         state.particles.push({
-          s,
-          u,
-          vs: Math.cos(ang) * spd,
-          vu: Math.sin(ang) * spd,
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
           r: 2.5 + Math.random() * 3.5,
           color,
           life: 1,
-          decay: 2.1 + Math.random() * 1.4
+          decay: 1.8 + Math.random() * 1.2
         });
       }
     }
 
-    function spawnShockwave(s, u, color, maxR = 80) {
+    function spawnShockwave(x, y, color, maxR = 80) {
       state.shockwaves.push({
-        s,
-        u,
-        r: 8,
+        x,
+        y,
+        r: 12,
         maxR,
         color,
         life: 1
@@ -973,418 +1473,205 @@
 
     function updatePolarityButtonUI() {
       const isN = state.ball.polarity === 'N';
-      btnPolarity.textContent = isN ? 'N' : 'S';
+      btnPolarity.textContent = state.ball.polarity;
       btnPolarity.classList.toggle('pole-n', isN);
       btnPolarity.classList.toggle('pole-s', !isN);
     }
 
+    function updateRuleTagsUI() {
+      if (tuning.sameColorAttracts) {
+        tagAttractRule.innerHTML = '<span class="tag-dot-n"></span>同極相吸';
+        tagRepelRule.textContent = '異極彈跳';
+      } else {
+        tagAttractRule.innerHTML = '<span class="tag-dot-n"></span><span class="tag-dot-s"></span>異極相吸';
+        tagRepelRule.textContent = '同極彈跳';
+      }
+    }
+
     function updateBestHUD() {
       hudBest.textContent = `最高 ${state.bestMeters} 公尺`;
-      if (state.bestMeters > 0) {
-        startBestPill.textContent = `最高 ${state.bestMeters} 公尺`;
-        startBestPill.classList.remove('hidden');
-      } else {
-        startBestPill.classList.add('hidden');
-      }
+      startBestPill.textContent = `最高 ${state.bestMeters} 公尺`;
+      startBestPill.classList.toggle('hidden', state.bestMeters <= 0);
+    }
+
+    function updateHudButtonsVisibility() {
+      const isPlaying = state.status === 'PLAYING';
+      btnHudRestart.classList.toggle('hidden', !isPlaying);
+      btnPause.classList.toggle('hidden', !isPlaying);
     }
 
     function showMilestone(meters) {
       milestoneBanner.textContent = `${meters} 公尺`;
       milestoneBanner.classList.add('show');
-      state.milestoneTimer = 1.45;
+      state.milestoneTimer = 1.6;
       sound.playMilestone();
     }
 
-    // ============================================================================
-    // 6. 關卡與機關生成器（全程連續無斷開軌道）
-    // ============================================================================
-    function initBgLines() {
-      state.bgLines = [];
-      for (let i = 0; i < 18; i++) {
-        state.bgLines.push({
-          sOffset: (Math.random() - 0.3) * 1800,
-          u: -520 + Math.random() * 980,
-          len: 90 + Math.random() * 220,
-          speedMult: 0.25 + Math.random() * 0.45,
-          alpha: 0.05 + Math.random() * 0.09
-        });
+    function switchPolarity() {
+      const b = state.ball;
+      b.polarity = b.polarity === 'N' ? 'S' : 'N';
+      updatePolarityButtonUI();
+      sound.playSwitch(b.polarity);
+
+      const seg = getSegmentAt(b.x);
+      const slopeVy = seg ? state.speed * Math.sin(seg.slopeAngle) : 0;
+
+      // 1. 若正被強力磁鐵吸住，且切換後的磁極與強磁產生排斥力，立即爆破掙脫！
+      if (b.lockedMagnet) {
+        const mag = b.lockedMagnet;
+        if (isRepelling(b.polarity, mag.polarity)) {
+          b.lockedMagnet = null;
+          b.immuneMagnetId = mag.id;
+          b.magnetCooldown = 0.25;
+          b.vy = slopeVy - CONFIG.REPEL_IMPULSE * 0.72;
+          b.squashX = 0.72;
+          b.squashY = 1.32;
+          sound.playMagnetBreak();
+          spawnShockwave(mag.x, mag.y, '#fde047', 110);
+          spawnParticles(b.x, b.y, b.polarity === 'N' ? '#ff3355' : '#00aaff', 18, 1.3);
+        }
+        return;
+      }
+
+      // 2. 貼軌（或離軌寬容時間內）切換成相斥極性時，觸發斥力彈跳！
+      const effectiveAttached = b.attached || (b.coyoteTimer > 0 ? b.lastAttached : null);
+      if (seg && effectiveAttached === 'BOTTOM' && isRepelling(b.polarity, seg.bottomPol)) {
+        b.attached = null;
+        b.coyoteTimer = 0;
+        b.vy = slopeVy - CONFIG.REPEL_IMPULSE;
+        b.squashX = 0.74;
+        b.squashY = 1.3;
+        sound.playRepel();
+        spawnShockwave(b.x, getSegBotYAt(seg, b.x), b.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
+        spawnParticles(b.x, b.y + b.r * 0.6, b.polarity === 'N' ? '#ff3355' : '#00aaff', 10, 0.9);
+      } else if (seg && effectiveAttached === 'TOP' && isRepelling(b.polarity, seg.topPol)) {
+        b.attached = null;
+        b.coyoteTimer = 0;
+        b.vy = slopeVy + CONFIG.REPEL_IMPULSE * 0.85;
+        b.squashX = 0.74;
+        b.squashY = 1.3;
+        sound.playRepel();
+        spawnShockwave(b.x, getSegTopYAt(seg, b.x), b.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
+        spawnParticles(b.x, b.y - b.r * 0.6, b.polarity === 'N' ? '#ff3355' : '#00aaff', 10, 0.9);
+      } else {
+        // 空中切換磁極的微光脈衝回饋
+        spawnShockwave(b.x, b.y, b.polarity === 'N' ? '#ff3355' : '#00aaff', 46);
       }
     }
 
-    function addSegment(s1, s2, width1, width2, bottomPol, topPol, zoneLabel = 'STANDARD') {
-      state.segments.push({
-        s1,
-        s2,
-        baseWidth1: width1,
-        baseWidth2: width2,
-        bottomPol, // 'N' | 'S' | 'NONE'
-        topPol,    // 'N' | 'S' | 'NONE'
-        zoneLabel
-      });
-    }
-
-    function getSegTopU1(seg) {
-      return -seg.baseWidth1 * tuning.widthMult;
-    }
-
-    function getSegTopU2(seg) {
-      return -seg.baseWidth2 * tuning.widthMult;
-    }
-
-    function getSegTopUAt(seg, s) {
-      const u1 = getSegTopU1(seg);
-      const u2 = getSegTopU2(seg);
-      if (u1 === u2 || seg.s2 <= seg.s1) return u1;
-      const t = Math.max(0, Math.min(1, (s - seg.s1) / (seg.s2 - seg.s1)));
-      return u1 + (u2 - u1) * t;
-    }
-
-    // 不同軌道寬度之間自動插入平滑斜坡銜接段，讓上下軌道全程連續不斷開
-    function appendTrackConnected(s1, s2, targetBaseWidth, bottomPol, topPol, zoneLabel = 'STANDARD') {
-      const prevSeg = state.segments.length > 0 ? state.segments[state.segments.length - 1] : null;
-      const prevBaseW = prevSeg ? prevSeg.baseWidth2 : targetBaseWidth;
-      let curS = s1;
-
-      if (prevSeg && Math.abs(prevBaseW - targetBaseWidth) > 1) {
-        const rampLen = 145;
-        const rampBotPol = bottomPol === 'NONE' ? prevSeg.bottomPol : bottomPol;
-        const rampTopPol = topPol === 'NONE' ? prevSeg.topPol : topPol;
-        addSegment(curS, curS + rampLen, prevBaseW, targetBaseWidth, rampBotPol, rampTopPol, 'TRANSITION');
-        curS += rampLen;
-      }
-
-      addSegment(curS, s2, targetBaseWidth, targetBaseWidth, bottomPol, topPol, zoneLabel);
-      return curS;
-    }
-
+    // ============================================================================
+    // 7. 世界重置與遊戲流程控制
+    // ============================================================================
     function resetWorld() {
-      state.cameraS = 0;
+      state.time = 0;
+      state.cameraX = 0;
+      state.cameraY = -getEffectiveWidth(CONFIG.WIDTH_STANDARD) * 0.5;
       state.speed = CONFIG.BASE_SPEED;
       state.distanceMeters = 0;
       state.nextMilestone = 100;
       state.milestoneTimer = 0;
       state.shakeTimer = 0;
       state.shakeIntensity = 0;
-      state.flashAlpha = 0;
-      state.outcomeText = '撞毀';
+      milestoneBanner.classList.remove('show');
 
-      state.ball.s = 0;
-      state.ball.u = -CONFIG.BALL_RADIUS;
-      state.ball.velU = 0;
-      state.ball.polarity = 'N';
-      state.ball.attached = 'BOTTOM';
-      state.ball.coyoteTimer = 0;
-      state.ball.lastAttached = 'BOTTOM';
-      state.ball.bufferTimer = 0;
-      state.ball.rotation = 0;
-      state.ball.squashX = 1;
-      state.ball.squashY = 1;
-      state.ball.lockedMagnet = null;
-      state.ball.magnetCooldown = 0;
-      state.ball.immuneMagnetId = -1;
-      state.ball.trail = [];
+      state.generatedEndX = -320;
+      state.generatedEndY = -320 * Math.tan(RAD_DOWN);
+      state.generatedBaseWidth = CONFIG.WIDTH_STANDARD;
+      state.nextMagnetId = 1;
+      state.patternCount = 0;
 
       state.segments = [];
       state.obstacles = [];
       state.magnets = [];
       state.particles = [];
       state.shockwaves = [];
-      state.patternCount = 0;
-      state.nextMagnetId = 1;
+      state.bgLines = [];
 
-      milestoneBanner.classList.remove('show');
-      hudDistance.textContent = '0 公尺';
-      updateBestHUD();
-      initBgLines();
+      for (let i = 0; i < 18; i++) {
+        state.bgLines.push({
+          xOffset: -300 + Math.random() * 1900,
+          yOffset: -450 + Math.random() * 900,
+          len: 50 + Math.random() * 110,
+          alpha: (0.04 + Math.random() * 0.08).toFixed(2)
+        });
+      }
 
-      // 起始安全跑道（下軌 S 藍吸住紅 N 球，上軌 N 紅可供彈跳吸附）
-      addSegment(-260, 560, CONFIG.WIDTH_STANDARD, CONFIG.WIDTH_STANDARD, 'S', 'N', 'STANDARD');
-      state.generatedUntilS = 560;
-      state.cameraU = -getEffectiveWidth(CONFIG.WIDTH_STANDARD) * 0.5;
-
-      updatePolarityButtonUI();
       ensureAheadGenerated();
-    }
 
-    function ensureAheadGenerated() {
-      while (state.generatedUntilS < state.cameraS + 2600) {
-        generateNextPattern();
-      }
-    }
+      const startSeg = getSegmentAt(0);
+      const startBotPol = startSeg ? startSeg.bottomPol : 'S';
+      const initialBallPol = getAttractingBallPolarityFor(startBotPol);
+      const botY = startSeg ? getSegBotYAt(startSeg, 0) : 0;
 
-    function generateNextPattern() {
-      const startS = state.generatedUntilS;
-      const diff = Math.min(1, state.distanceMeters / 900);
-      state.patternCount++;
-
-      const pool = ['STANDARD_SPIKES', 'NARROW_FAST', 'NEUTRAL_PIT', 'STRONG_MAGNET_RUN', 'PLASMA_GATE'];
-      if (tuning.dynamicWidth) {
-        pool.push('WIDE_ARC', 'WIDE_ARC');
-      }
-      const mode = pool[Math.floor(Math.random() * pool.length)];
-
-      if (mode === 'STANDARD_SPIKES') {
-        const len = 520 + Math.random() * 160;
-        const w = CONFIG.WIDTH_STANDARD;
-        const botPol = randomPolarity();
-        const topPol = randomPolarity(botPol);
-        const bodyS = appendTrackConnected(startS, startS + len, w, botPol, topPol, 'STANDARD');
-
-        // 交替上下尖刺迫使玩家切換磁極吸附上下軌
-        const firstBottom = Math.random() < 0.5;
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: firstBottom ? 'BOTTOM' : 'TOP',
-          s1: bodyS + 130,
-          s2: bodyS + 195,
-          height: 34,
-          trackWidth: getEffectiveWidth(w)
-        });
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: firstBottom ? 'TOP' : 'BOTTOM',
-          s1: bodyS + 325,
-          s2: bodyS + 395,
-          height: 34,
-          trackWidth: getEffectiveWidth(w)
-        });
-        state.generatedUntilS = startS + len;
-      } else if (mode === 'NARROW_FAST') {
-        const len = 560 + Math.random() * 140;
-        const w = CONFIG.WIDTH_NARROW;
-        const botPol = randomPolarity();
-        const topPol = randomPolarity(botPol);
-        const bodyS = appendTrackConnected(startS, startS + len, w, botPol, topPol, 'NARROW');
-
-        // 窄軌節奏較快，放一組上下交錯尖刺
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          s1: bodyS + 110,
-          s2: bodyS + 175,
-          height: 30,
-          trackWidth: getEffectiveWidth(w)
-        });
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'TOP',
-          s1: bodyS + 275,
-          s2: bodyS + 340,
-          height: 30,
-          trackWidth: getEffectiveWidth(w)
-        });
-        state.generatedUntilS = startS + len;
-      } else if (mode === 'WIDE_ARC') {
-        // 寬軌區：軌道較開，切換磁極會往上吸但吸不到天花板，畫出拋物線落回下軌越過地面障礙
-        const len = 640 + Math.random() * 140;
-        const w = CONFIG.WIDTH_WIDE;
-        const botPol = randomPolarity();
-        const topPol = randomPolarity(botPol);
-        const bodyS = appendTrackConnected(startS, startS + len, w, botPol, topPol, 'WIDE');
-
-        // 地面放一段較寬的尖刺群，鼓勵玩家起跳飛躍
-        const spikeStart = bodyS + 145;
-        const spikeEnd = spikeStart + 125 + diff * 35;
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          s1: spikeStart,
-          s2: spikeEnd,
-          height: 36,
-          trackWidth: getEffectiveWidth(w)
-        });
-        state.generatedUntilS = startS + len;
-      } else if (mode === 'NEUTRAL_PIT') {
-        // 連續的灰黑色無磁絕緣軌道：軌道不斷開，需在進入灰軌前的磁力軌提前起跳越過障礙
-        const w = CONFIG.WIDTH_STANDARD;
-        const launchLen = 210;
-        const neutralLen = 260 + diff * 45;
-        const landLen = 210;
-
-        const botPol = randomPolarity();
-        const topPol = randomPolarity(botPol);
-        const sNeutral1 = startS + launchLen;
-        const sNeutral2 = sNeutral1 + neutralLen;
-        const sEnd = sNeutral2 + landLen;
-
-        appendTrackConnected(startS, sNeutral1, w, botPol, topPol, 'STANDARD');
-        addSegment(sNeutral1, sNeutral2, w, w, 'NONE', 'NONE', 'NEUTRAL');
-        addSegment(sNeutral2, sEnd, w, w, randomPolarity(), randomPolarity(), 'STANDARD');
-
-        // 在灰軌段放置尖刺，玩家進入灰軌後無法靠磁力斥跳，需提前在磁力段起跳越過
-        const hazardMid = (sNeutral1 + sNeutral2) * 0.5;
-        const hazardHalf = 52 + diff * 18;
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: 'BOTTOM',
-          s1: hazardMid - hazardHalf,
-          s2: hazardMid + hazardHalf,
-          height: 34,
-          trackWidth: getEffectiveWidth(w)
-        });
-
-        state.generatedUntilS = sEnd;
-      } else if (mode === 'STRONG_MAGNET_RUN') {
-        // 強力磁鐵核心區：會直接吸住異極球不放，必須點擊 N/S 切換成同極才能斥力爆破脫離
-        const len = 600;
-        const w = CONFIG.WIDTH_STANDARD * 1.15;
-        const botPol = randomPolarity();
-        const topPol = randomPolarity(botPol);
-        const bodyS = appendTrackConnected(startS, startS + len, w, botPol, topPol, 'STANDARD');
-
-        const effW = getEffectiveWidth(w);
-        const magPol = randomPolarity();
-        const magS = bodyS + 190;
-        const magU = -effW * (Math.random() < 0.5 ? 0.44 : 0.56);
-
-        state.magnets.push({
-          id: state.nextMagnetId++,
-          s: magS,
-          u: magU,
-          r: 24,
-          captureR: 50,
-          pullR: 140,
-          fieldR: 148,
-          polarity: magPol,
-          pulsePhase: Math.random() * Math.PI * 2
-        });
-
-        // 在後方放一個單側尖刺增加脫離後的路線選擇樂趣
-        state.obstacles.push({
-          type: 'SPIKE',
-          side: Math.random() < 0.5 ? 'BOTTOM' : 'TOP',
-          s1: bodyS + 335,
-          s2: bodyS + 395,
-          height: 32,
-          trackWidth: effW
-        });
-
-        state.generatedUntilS = startS + len;
-      } else {
-        // PLASMA_GATE：中央電漿障壁或升降閘門
-        const len = 560;
-        const w = CONFIG.WIDTH_STANDARD;
-        const botPol = randomPolarity();
-        const topPol = randomPolarity(botPol);
-        const bodyS = appendTrackConnected(startS, startS + len, w, botPol, topPol, 'STANDARD');
-
-        const effW = getEffectiveWidth(w);
-        if (Math.random() < 0.5) {
-          // 中央電漿障壁（貼上軌或貼下軌可安全通過）
-          state.obstacles.push({
-            type: 'BARRIER',
-            s1: bodyS + 170,
-            s2: bodyS + 280,
-            uTop: -effW * 0.62,
-            uBot: -effW * 0.38,
-            trackWidth: effW
-          });
-        } else {
-          // 升降閘門
-          const onTop = Math.random() < 0.5;
-          state.obstacles.push({
-            type: 'GATE',
-            side: onTop ? 'TOP' : 'BOTTOM',
-            s1: bodyS + 190,
-            s2: bodyS + 235,
-            maxHeight: effW * 0.52,
-            phase: Math.random() * Math.PI * 2,
-            speed: 2.6 + diff * 1.1,
-            trackWidth: effW
-          });
-        }
-        state.generatedUntilS = startS + len;
-      }
-    }
-
-    // ============================================================================
-    // 7. 磁極切換與遊戲流程控制
-    // ============================================================================
-    function switchPolarity() {
-      if (state.status !== 'PLAYING') return;
       const b = state.ball;
+      b.x = 0;
+      b.y = botY - b.r / Math.cos(RAD_DOWN);
+      b.vy = 0;
+      b.polarity = initialBallPol;
+      b.attached = 'BOTTOM';
+      b.lastAttached = 'BOTTOM';
+      b.coyoteTimer = 0;
+      b.bufferTimer = 0;
+      b.rotation = 0;
+      b.squashX = 1;
+      b.squashY = 1;
+      b.trail = [];
+      b.lockedMagnet = null;
+      b.magnetCooldown = 0;
+      b.immuneMagnetId = -1;
 
-      b.polarity = b.polarity === 'N' ? 'S' : 'N';
+      hudDistance.textContent = '0 公尺';
       updatePolarityButtonUI();
-      sound.playSwitch(b.polarity);
+    }
 
-      const waveColor = b.polarity === 'N' ? '#ff3355' : '#00aaff';
-
-      // 狀況 1：正被強力磁鐵鎖定吸住 -> 切換為同極時觸發斥力爆破脫離
-      if (b.lockedMagnet) {
-        const mag = b.lockedMagnet;
-        if (b.polarity === mag.polarity) {
-          b.lockedMagnet = null;
-          b.immuneMagnetId = mag.id;
-          b.magnetCooldown = 0.25;
-          const escapeDirU = mag.u < -getEffectiveWidth(CONFIG.WIDTH_STANDARD) * 0.5 ? 1 : -1;
-          b.velU = escapeDirU * CONFIG.REPEL_IMPULSE * 0.72;
-          b.s = Math.max(b.s, mag.s + mag.r + b.r * 0.6);
-          b.squashX = 1.32;
-          b.squashY = 0.72;
-          sound.playMagnetBreak();
-          spawnShockwave(mag.s, mag.u, '#fde047', 110);
-          spawnParticles(b.s, b.u, '#fde047', 18, 1.4);
-        }
-        return;
-      }
-
-      // 狀況 2：貼軌或剛離軌寬容時間內切換
-      const seg = getSegmentAt(b.s);
-      const effectiveSurface = b.attached || (b.coyoteTimer > 0 ? b.lastAttached : null);
-
-      if (effectiveSurface === 'BOTTOM') {
-        if (seg && seg.bottomPol === b.polarity) {
-          b.attached = null;
-          b.coyoteTimer = 0;
-          b.velU = -CONFIG.REPEL_IMPULSE;
-          b.squashX = 0.74;
-          b.squashY = 1.3;
-          sound.playRepel();
-          spawnShockwave(b.s, 0, waveColor, 85);
-          spawnParticles(b.s, 0, waveColor, 14, 1.1);
-        } else {
-          spawnShockwave(b.s, b.u, waveColor, 52);
-        }
-      } else if (effectiveSurface === 'TOP') {
-        if (seg && seg.topPol === b.polarity) {
-          b.attached = null;
-          b.coyoteTimer = 0;
-          b.velU = CONFIG.REPEL_IMPULSE * 0.85;
-          b.squashX = 0.74;
-          b.squashY = 1.3;
-          const topU = getSegTopUAt(seg, b.s);
-          sound.playRepel();
-          spawnShockwave(b.s, topU, waveColor, 85);
-          spawnParticles(b.s, topU, waveColor, 14, 1.1);
-        } else {
-          spawnShockwave(b.s, b.u, waveColor, 52);
-        }
-      } else {
-        // 狀況 3：半空中切換磁極（記錄落地提前緩衝並即時改變空中磁力方向）
-        b.bufferTimer = CONFIG.INPUT_BUFFER_TIME;
-        spawnShockwave(b.s, b.u, waveColor, 56);
-      }
+    function setPaused(paused) {
+      if (state.status !== 'PLAYING') return;
+      state.paused = paused;
+      if (!paused) state.pausedBySettings = false;
+      pauseScreen.classList.toggle('hidden', !paused);
     }
 
     function startGame() {
       sound.unlock();
       resetWorld();
       state.status = 'PLAYING';
+      state.paused = false;
+      state.pausedBySettings = false;
       startScreen.classList.add('hidden');
+      pauseScreen.classList.add('hidden');
       gameOverScreen.classList.add('hidden');
+      tuningPanel.classList.add('hidden');
+      settingsBackdrop.classList.add('hidden');
+      btnTuning.classList.remove('active');
+      updateHudButtonsVisibility();
+    }
+
+    function goToHome() {
+      resetWorld();
+      state.status = 'START';
+      state.paused = false;
+      state.pausedBySettings = false;
+      startScreen.classList.remove('hidden');
+      pauseScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+      tuningPanel.classList.add('hidden');
+      settingsBackdrop.classList.add('hidden');
+      btnTuning.classList.remove('active');
+      updateHudButtonsVisibility();
     }
 
     function triggerGameOver(outcomeText = '撞毀') {
       if (state.status === 'GAMEOVER') return;
       state.status = 'GAMEOVER';
+      state.paused = false;
+      state.pausedBySettings = false;
       state.outcomeText = outcomeText;
       state.shakeTimer = 0.35;
       state.shakeIntensity = 12;
 
       sound.playCrash();
-      spawnParticles(state.ball.s, state.ball.u, state.ball.polarity === 'N' ? '#ff3355' : '#00aaff', 26, 1.5);
-      spawnShockwave(state.ball.s, state.ball.u, '#ffffff', 120);
+      spawnParticles(state.ball.x, state.ball.y, state.ball.polarity === 'N' ? '#ff3355' : '#00aaff', 26, 1.5);
+      spawnShockwave(state.ball.x, state.ball.y, '#ffffff', 120);
 
       const isNewRecord = state.distanceMeters > state.bestMeters;
       if (isNewRecord) {
@@ -1398,13 +1685,19 @@
       endBest.textContent = `最高 ${state.bestMeters} 公尺`;
       newRecordBadge.classList.toggle('hidden', !isNewRecord || state.distanceMeters === 0);
 
+      pauseScreen.classList.add('hidden');
       gameOverScreen.classList.remove('hidden');
+      updateHudButtonsVisibility();
     }
 
     // ============================================================================
     // 8. 物理與狀態主更新迴圈
     // ============================================================================
     function update(dt) {
+      if (state.status === 'PLAYING' && state.paused) {
+        return;
+      }
+
       state.time += dt;
 
       if (state.shakeTimer > 0) {
@@ -1417,11 +1710,11 @@
         }
       }
 
-      // 粒子與衝擊波更新（首頁與結算畫面也保持動畫流暢）
+      // 粒子與衝擊波更新
       for (let i = state.particles.length - 1; i >= 0; i--) {
         const p = state.particles[i];
-        p.s += p.vs * dt;
-        p.u += p.vu * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
         p.life -= p.decay * dt;
         if (p.life <= 0) state.particles.splice(i, 1);
       }
@@ -1436,16 +1729,20 @@
       // 首頁背景自動滾動展示
       if (state.status !== 'PLAYING') {
         if (state.status === 'START') {
-          state.cameraS += 145 * dt;
-          state.ball.s = state.cameraS;
-          state.ball.u = -state.ball.r;
-          state.ball.rotation += (145 / state.ball.r) * dt;
+          state.cameraX += 155 * dt;
+          state.ball.x = state.cameraX;
+          const seg = getSegmentAt(state.ball.x);
+          const botY = seg ? getSegBotYAt(seg, state.ball.x) : 0;
+          const effW = seg ? getSegEffWidthAt(seg, state.ball.x) : getEffectiveWidth(CONFIG.WIDTH_STANDARD);
+          state.ball.y = botY - state.ball.r;
+          state.ball.rotation += (155 / state.ball.r) * dt;
+          state.cameraY += ((botY - effW * 0.5) - state.cameraY) * Math.min(1, dt * 6);
           ensureAheadGenerated();
 
-          const pruneLimit = state.cameraS - 500;
-          while (state.segments.length > 0 && state.segments[0].s2 < pruneLimit) state.segments.shift();
-          while (state.obstacles.length > 0 && state.obstacles[0].s2 < pruneLimit) state.obstacles.shift();
-          while (state.magnets.length > 0 && state.magnets[0].s + state.magnets[0].fieldR < pruneLimit) state.magnets.shift();
+          const pruneLimit = state.cameraX - 500;
+          while (state.segments.length > 0 && state.segments[0].x2 < pruneLimit) state.segments.shift();
+          while (state.obstacles.length > 0 && state.obstacles[0].x2 < pruneLimit) state.obstacles.shift();
+          while (state.magnets.length > 0 && state.magnets[0].x + state.magnets[0].fieldR < pruneLimit) state.magnets.shift();
         }
         return;
       }
@@ -1459,29 +1756,61 @@
       b.squashX += (1 - b.squashX) * Math.min(1, dt * 14);
       b.squashY += (1 - b.squashY) * Math.min(1, dt * 14);
 
-      // 隨距離漸進加速
-      state.speed = Math.min(
+      const curSeg = getSegmentAt(b.x);
+      const slopeAngle = curSeg ? curSeg.slopeAngle : RAD_DOWN;
+      const slopeType = curSeg ? curSeg.slopeType : 'DOWN';
+
+      // 隨距離漸進計算基礎速度，並依坡度與磁力吸附狀態調整推進力（上坡靠吸力爬升！）
+      const baseTargetSpeed = Math.min(
         CONFIG.MAX_SPEED,
         CONFIG.BASE_SPEED + state.distanceMeters * CONFIG.SPEED_ACCEL_PER_METER
       );
 
+      const isMagnetizedToRail =
+        (b.attached === 'BOTTOM' && curSeg && isAttracting(b.polarity, curSeg.bottomPol)) ||
+        (b.attached === 'TOP' && curSeg && isAttracting(b.polarity, curSeg.topPol));
+
+      let effectiveTargetSpeed = baseTargetSpeed;
+      if (slopeType === 'DOWN') {
+        effectiveTargetSpeed = baseTargetSpeed * (isMagnetizedToRail ? 1.06 : 1.02);
+      } else if (slopeType === 'FLAT') {
+        effectiveTargetSpeed = baseTargetSpeed * (isMagnetizedToRail ? 1.02 : 0.94);
+      } else if (slopeType === 'UP') {
+        if (isMagnetizedToRail) {
+          // 吸住上下磁力軌道時，磁力牽引帶動球體穩健爬升並噴出牽引火花
+          effectiveTargetSpeed = baseTargetSpeed * 0.94;
+          if (Math.random() < 0.35) {
+            spawnParticles(b.x - b.r * 0.5, b.y, b.polarity === 'N' ? '#ff3355' : '#00aaff', 1, 0.55);
+          }
+        } else {
+          // 未吸住磁力軌道時，上坡重力顯著拖慢前進速度
+          effectiveTargetSpeed = baseTargetSpeed * 0.46;
+        }
+      }
+
+      const speedLerpRate = slopeType === 'UP' && !isMagnetizedToRail ? 3.2 : 5.5;
+      state.speed += (effectiveTargetSpeed - state.speed) * Math.min(1, dt * speedLerpRate);
+
+      const vx = state.speed * Math.cos(slopeAngle);
+      const slopeVy = state.speed * Math.sin(slopeAngle);
+
       // 鏡頭持續推進；若被強磁鎖住則球體隨強磁原地旋轉並相對鏡頭向後移動
-      state.cameraS += state.speed * dt;
+      state.cameraX += vx * dt;
 
       if (b.lockedMagnet) {
         const mag = b.lockedMagnet;
         const orbitAngle = state.time * 9.5;
         const orbitR = mag.r + b.r * 0.55;
-        b.s = mag.s + Math.cos(orbitAngle) * orbitR * 0.45;
-        b.u = mag.u + Math.sin(orbitAngle) * orbitR;
+        b.x = mag.x + Math.cos(orbitAngle) * orbitR * 0.45;
+        b.y = mag.y + Math.sin(orbitAngle) * orbitR;
         b.rotation += 14 * dt;
       } else {
-        b.s = state.cameraS;
+        b.x = state.cameraX;
         const dirSign = b.attached === 'TOP' ? -1 : 1;
         b.rotation += dirSign * (state.speed / b.r) * dt;
 
         // 距離計分（公尺）
-        const curMeters = Math.max(0, Math.floor(b.s / CONFIG.PIXELS_PER_METER));
+        const curMeters = Math.max(0, Math.floor(b.x / CONFIG.PIXELS_PER_METER));
         if (curMeters !== state.distanceMeters) {
           state.distanceMeters = curMeters;
           hudDistance.textContent = `${state.distanceMeters} 公尺`;
@@ -1494,22 +1823,24 @@
 
       // 動態生成前方軌道與清理後方物件
       ensureAheadGenerated();
-      const pruneLimit = state.cameraS - 500;
-      while (state.segments.length > 0 && state.segments[0].s2 < pruneLimit) state.segments.shift();
-      while (state.obstacles.length > 0 && state.obstacles[0].s2 < pruneLimit) state.obstacles.shift();
-      while (state.magnets.length > 0 && state.magnets[0].s + state.magnets[0].fieldR < pruneLimit) state.magnets.shift();
+      const pruneLimit = state.cameraX - 500;
+      while (state.segments.length > 0 && state.segments[0].x2 < pruneLimit) state.segments.shift();
+      while (state.obstacles.length > 0 && state.obstacles[0].x2 < pruneLimit) state.obstacles.shift();
+      while (state.magnets.length > 0 && state.magnets[0].x + state.magnets[0].fieldR < pruneLimit) state.magnets.shift();
 
       // 更新拖尾紀錄
-      b.trail.push({ s: b.s, u: b.u, polarity: b.polarity });
+      b.trail.push({ x: b.x, y: b.y, polarity: b.polarity });
       if (b.trail.length > 14) b.trail.shift();
 
-      const seg = getSegmentAt(b.s);
-      const topU = seg ? getSegTopUAt(seg, b.s) : -getEffectiveWidth(CONFIG.WIDTH_STANDARD);
-      const trackWidth = -topU;
+      const seg = getSegmentAt(b.x);
+      const botY = seg ? getSegBotYAt(seg, b.x) : state.generatedEndY;
+      const topY = seg ? getSegTopYAt(seg, b.x) : botY - getEffectiveWidth(CONFIG.WIDTH_STANDARD);
+      const trackWidth = botY - topY;
+      const cosA = seg ? Math.cos(seg.slopeAngle) : Math.cos(RAD_DOWN);
 
-      // 鏡頭垂直中心平滑跟隨軌道寬度
-      const targetCamU = -trackWidth * 0.5;
-      state.cameraU += (targetCamU - state.cameraU) * Math.min(1, dt * 5);
+      // 鏡頭垂直中心平滑跟隨上下軌道中線（支援下坡、平坦、上坡平滑過渡）
+      const targetCamY = botY - trackWidth * 0.5;
+      state.cameraY += (targetCamY - state.cameraY) * Math.min(1, dt * 5.5);
 
       // ------------------------------------------------------------------------
       // 狀況 A：貼軌滾動狀態檢查
@@ -1520,30 +1851,28 @@
             b.attached = null;
             b.lastAttached = 'BOTTOM';
             b.coyoteTimer = CONFIG.COYOTE_TIME;
-          } else if (seg.bottomPol === b.polarity) {
-            // 滾入與球同極的軌道段落 -> 自動觸發斥力彈起
+          } else if (isRepelling(b.polarity, seg.bottomPol)) {
             b.attached = null;
-            b.velU = -CONFIG.REPEL_IMPULSE * 0.88;
+            b.vy = -CONFIG.REPEL_IMPULSE * 0.88;
             sound.playRepel();
-            spawnShockwave(b.s, b.u + b.r, b.polarity === 'N' ? '#ff3355' : '#00aaff', 70);
+            spawnShockwave(b.x, botY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 70);
           } else {
-            b.u = -b.r;
-            b.velU = 0;
+            b.y = botY - b.r / cosA;
+            b.vy = slopeVy;
           }
         } else if (b.attached === 'TOP') {
           if (!seg) {
             b.attached = null;
             b.lastAttached = 'TOP';
             b.coyoteTimer = CONFIG.COYOTE_TIME;
-          } else if (seg.topPol === b.polarity) {
-            // 倒掛滾入與球同極的軌道段落 -> 自動觸發斥力彈落
+          } else if (isRepelling(b.polarity, seg.topPol)) {
             b.attached = null;
-            b.velU = CONFIG.REPEL_IMPULSE * 0.88;
+            b.vy = CONFIG.REPEL_IMPULSE * 0.88;
             sound.playRepel();
-            spawnShockwave(b.s, b.u - b.r, b.polarity === 'N' ? '#ff3355' : '#00aaff', 70);
+            spawnShockwave(b.x, topY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 70);
           } else {
-            b.u = topU + b.r;
-            b.velU = 0;
+            b.y = topY + b.r / cosA;
+            b.vy = slopeVy;
           }
         }
 
@@ -1551,39 +1880,35 @@
         // 狀況 B：自由飛行／下落狀態下的重力與距離衰減磁場計算
         // ----------------------------------------------------------------------
         if (!b.attached) {
-          let accU = PERP_GRAVITY; // 重力始終朝向 +u（下方）
+          let accY = CONFIG.GRAVITY;
 
           if (seg) {
-            // 1. 上軌道磁力場（表面位於 u = topU）
+            // 1. 上軌道磁力場
             if (seg.topPol === 'N' || seg.topPol === 'S') {
-              const distTop = (b.u - b.r) - topU;
+              const distTop = ((b.y - topY) * cosA) - b.r;
               if (distTop >= -8 && distTop <= CONFIG.MAG_PULL_RANGE) {
                 const clampedDist = Math.max(0, distTop);
                 const ratio = clampedDist / CONFIG.MAG_FALLOFF_DIST;
                 const fieldAccel = (CONFIG.MAG_MAX_ACCEL * tuning.magStrength) / (1 + ratio * ratio);
-                if (seg.topPol !== b.polarity) {
-                  // 異極相吸：在標準／窄軌上足以克服重力並吸住天花板；在寬軌上會往上拉高後因距離衰減而弧線落下
-                  accU -= fieldAccel;
-                } else if (clampedDist < 95) {
-                  // 同極近距離排斥
-                  accU += fieldAccel * 0.65;
+                if (isAttracting(b.polarity, seg.topPol)) {
+                  accY -= fieldAccel;
+                } else if (isRepelling(b.polarity, seg.topPol) && clampedDist < 95) {
+                  accY += fieldAccel * 0.65;
                 }
               }
             }
 
-            // 2. 下軌道磁力場（表面位於 u = 0）
+            // 2. 下軌道磁力場
             if (seg.bottomPol === 'N' || seg.bottomPol === 'S') {
-              const distBot = 0 - (b.u + b.r);
+              const distBot = ((botY - b.y) * cosA) - b.r;
               if (distBot >= -8 && distBot <= CONFIG.MAG_PULL_RANGE) {
                 const clampedDist = Math.max(0, distBot);
                 const ratio = clampedDist / CONFIG.MAG_FALLOFF_DIST;
                 const fieldAccel = (CONFIG.MAG_MAX_ACCEL * tuning.magStrength) / (1 + ratio * ratio);
-                if (seg.bottomPol !== b.polarity) {
-                  // 異極加速向下吸附
-                  accU += fieldAccel * 0.85;
-                } else if (clampedDist < 95) {
-                  // 同極近距離緩衝排斥
-                  accU -= fieldAccel * 0.55;
+                if (isAttracting(b.polarity, seg.bottomPol)) {
+                  accY += fieldAccel * 0.85;
+                } else if (isRepelling(b.polarity, seg.bottomPol) && clampedDist < 95) {
+                  accY -= fieldAccel * 0.55;
                 }
               }
             }
@@ -1593,9 +1918,9 @@
           if (b.magnetCooldown <= 0) {
             for (let i = 0; i < state.magnets.length; i++) {
               const mag = state.magnets[i];
-              const ds = mag.s - b.s;
-              const du = mag.u - b.u;
-              const dist = Math.hypot(ds, du);
+              const dx = mag.x - b.x;
+              const dy = mag.y - b.y;
+              const dist = Math.hypot(dx, dy);
 
               if (mag.id === b.immuneMagnetId && dist > mag.pullR * 1.1) {
                 b.immuneMagnetId = -1;
@@ -1603,22 +1928,22 @@
               if (mag.id === b.immuneMagnetId) continue;
 
               if (dist <= mag.pullR) {
-                if (mag.polarity !== b.polarity) {
+                if (isAttracting(b.polarity, mag.polarity)) {
                   if (dist <= mag.captureR) {
                     b.lockedMagnet = mag;
                     b.attached = null;
-                    b.velU = 0;
+                    b.vy = 0;
                     sound.playMagnetLock();
-                    spawnShockwave(mag.s, mag.u, mag.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
-                    spawnParticles(b.s, b.u, '#fde047', 12, 1.1);
+                    spawnShockwave(mag.x, mag.y, mag.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
+                    spawnParticles(b.x, b.y, '#fde047', 12, 1.1);
                     break;
                   } else {
                     const pull = 1650 * tuning.magStrength * (1 - dist / mag.pullR);
-                    accU += (du / Math.max(1, dist)) * pull;
+                    accY += (dy / Math.max(1, dist)) * pull;
                   }
-                } else if (dist < mag.captureR * 1.15) {
+                } else if (isRepelling(b.polarity, mag.polarity) && dist < mag.captureR * 1.15) {
                   const push = 1200 * tuning.magStrength;
-                  accU -= (du / Math.max(1, dist)) * push;
+                  accY -= (dy / Math.max(1, dist)) * push;
                 }
               }
             }
@@ -1626,68 +1951,69 @@
 
           // 積分垂直速度與位置
           if (!b.lockedMagnet) {
-            b.velU += accU * dt;
-            b.velU = Math.max(-980, Math.min(1150, b.velU));
-            b.u += b.velU * dt;
+            b.vy += accY * dt;
+            b.vy = Math.max(-980, Math.min(1150, b.vy));
+            b.y += b.vy * dt;
 
             if (seg) {
-              // 上軌道碰撞與吸附（u = topU + b.r）
-              const topSurfaceU = topU + b.r;
-              if (b.u <= topSurfaceU && b.velU <= 0) {
-                b.u = topSurfaceU;
-                if (seg.topPol !== 'NONE' && seg.topPol !== b.polarity) {
+              const relVy = b.vy - slopeVy;
+
+              // 上軌道碰撞與吸附
+              const topSurfaceY = topY + b.r / cosA;
+              if (b.y <= topSurfaceY && relVy <= 0) {
+                b.y = topSurfaceY;
+                if (seg.topPol !== 'NONE' && isAttracting(b.polarity, seg.topPol)) {
                   b.attached = 'TOP';
-                  b.velU = 0;
+                  b.vy = slopeVy;
                   b.squashX = 1.26;
                   b.squashY = 0.76;
                   sound.playSnap();
-                  spawnParticles(b.s, topU, b.polarity === 'N' ? '#ff3355' : '#00aaff', 10, 0.85);
-                } else if (seg.topPol === b.polarity) {
-                  b.velU = Math.max(220, Math.abs(b.velU) * 0.65);
+                  spawnParticles(b.x, topY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 10, 0.85);
+                } else if (isRepelling(b.polarity, seg.topPol)) {
+                  b.vy = slopeVy + Math.max(220, Math.abs(relVy) * 0.65);
                   b.squashX = 1.22;
                   b.squashY = 0.8;
                   sound.playRepel();
                 } else {
-                  // 灰黑色無磁天花板無法吸附，受重力落下
-                  b.velU = Math.max(40, Math.abs(b.velU) * 0.25);
+                  b.vy = slopeVy + Math.max(40, Math.abs(relVy) * 0.25);
                 }
               }
 
-              // 下軌道碰撞與吸附（u = -b.r）
-              const botSurfaceU = -b.r;
-              if (b.u >= botSurfaceU && b.velU >= 0) {
-                b.u = botSurfaceU;
-                if (seg.bottomPol === b.polarity) {
+              // 下軌道碰撞與吸附
+              const botSurfaceY = botY - b.r / cosA;
+              if (b.y >= botSurfaceY && relVy >= 0) {
+                b.y = botSurfaceY;
+                if (isRepelling(b.polarity, seg.bottomPol)) {
                   b.attached = null;
-                  b.velU = -CONFIG.REPEL_IMPULSE;
+                  b.vy = slopeVy - CONFIG.REPEL_IMPULSE;
                   b.squashX = 0.74;
                   b.squashY = 1.3;
                   sound.playRepel();
-                  spawnShockwave(b.s, 0, b.polarity === 'N' ? '#ff3355' : '#00aaff', 80);
+                  spawnShockwave(b.x, botY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 80);
                 } else {
                   b.attached = 'BOTTOM';
-                  b.velU = 0;
+                  b.vy = slopeVy;
                   b.squashX = 1.24;
                   b.squashY = 0.78;
                   sound.playSnap();
-                  spawnParticles(b.s, 0, b.polarity === 'N' ? '#ff3355' : '#00aaff', 8, 0.8);
+                  spawnParticles(b.x, botY, b.polarity === 'N' ? '#ff3355' : '#00aaff', 8, 0.8);
                 }
               }
             }
           }
         } else if (b.magnetCooldown <= 0) {
-          // 貼軌滾動時若經過強力磁鐵捕捉半徑且為異極，同樣會被吸過去
+          // 貼軌滾動時若經過強力磁鐵捕捉半徑且滿足吸引極性，同樣會被吸過去
           for (let i = 0; i < state.magnets.length; i++) {
             const mag = state.magnets[i];
             if (mag.id === b.immuneMagnetId) continue;
-            const dist = Math.hypot(mag.s - b.s, mag.u - b.u);
-            if (dist <= mag.captureR && mag.polarity !== b.polarity) {
+            const dist = Math.hypot(mag.x - b.x, mag.y - b.y);
+            if (dist <= mag.captureR && isAttracting(b.polarity, mag.polarity)) {
               b.lockedMagnet = mag;
               b.attached = null;
-              b.velU = 0;
+              b.vy = 0;
               sound.playMagnetLock();
-              spawnShockwave(mag.s, mag.u, mag.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
-              spawnParticles(b.s, b.u, '#fde047', 12, 1.1);
+              spawnShockwave(mag.x, mag.y, mag.polarity === 'N' ? '#ff3355' : '#00aaff', 85);
+              spawnParticles(b.x, b.y, '#fde047', 12, 1.1);
               break;
             }
           }
@@ -1695,41 +2021,47 @@
       }
 
       // ------------------------------------------------------------------------
-      // 狀況 C：障礙物碰撞檢測
+      // 狀況 C：障礙物碰撞檢測（自動適應下坡 / 平坦 / 上坡局部高度）
       // ------------------------------------------------------------------------
       const hitR = b.r * 0.78;
       for (let i = 0; i < state.obstacles.length; i++) {
         const obs = state.obstacles[i];
-        if (b.s + hitR < obs.s1 + 4 || b.s - hitR > obs.s2 - 4) continue;
+        if (b.x + hitR < obs.x1 + 4 || b.x - hitR > obs.x2 - 4) continue;
+
+        const obsSeg = getSegmentAt(b.x) || getSegmentAt((obs.x1 + obs.x2) * 0.5);
+        const obsBotY = obsSeg ? getSegBotYAt(obsSeg, b.x) : botY;
+        const obsTopY = obsSeg ? getSegTopYAt(obsSeg, b.x) : topY;
+        const obsWidth = obsBotY - obsTopY;
 
         if (obs.type === 'SPIKE') {
           if (obs.side === 'BOTTOM') {
-            if (b.u + hitR > -obs.height + 4 && b.u - hitR < 4) {
+            if (b.y + hitR > obsBotY - obs.height + 4 && b.y - hitR < obsBotY + 4) {
               triggerGameOver('撞毀');
               return;
             }
           } else {
-            const topCeil = -obs.trackWidth;
-            if (b.u - hitR < topCeil + obs.height - 4 && b.u + hitR > topCeil - 4) {
+            if (b.y - hitR < obsTopY + obs.height - 4 && b.y + hitR > obsTopY - 4) {
               triggerGameOver('撞毀');
               return;
             }
           }
         } else if (obs.type === 'BARRIER') {
-          if (b.u + hitR > obs.uTop + 3 && b.u - hitR < obs.uBot - 3) {
+          const yTop = obsBotY - obsWidth * obs.topRatio;
+          const yBot = obsBotY - obsWidth * obs.botRatio;
+          if (b.y + hitR > yTop + 3 && b.y - hitR < yBot - 3) {
             triggerGameOver('撞毀');
             return;
           }
         } else if (obs.type === 'GATE') {
-          const curH = obs.maxHeight * (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.time * obs.speed + obs.phase)));
+          const maxH = obsWidth * obs.heightRatio;
+          const curH = maxH * (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.time * obs.speed + obs.phase)));
           if (obs.side === 'BOTTOM') {
-            if (b.u + hitR > -curH && b.u - hitR < 4) {
+            if (b.y + hitR > obsBotY - curH && b.y - hitR < obsBotY + 4) {
               triggerGameOver('撞毀');
               return;
             }
           } else {
-            const topCeil = -obs.trackWidth;
-            if (b.u - hitR < topCeil + curH && b.u + hitR > topCeil - 4) {
+            if (b.y - hitR < obsTopY + curH && b.y + hitR > obsTopY - 4) {
               triggerGameOver('撞毀');
               return;
             }
@@ -1738,9 +2070,9 @@
       }
 
       // ------------------------------------------------------------------------
-      // 狀況 D：球體完全離開螢幕可視範圍才結束遊戲（出界 / 被強磁拖出左側）
+      // 狀況 D：球體完全離開螢幕可視範圍才結束遊戲
       // ------------------------------------------------------------------------
-      const scr = worldToScreen(b.s, b.u);
+      const scr = worldToScreen(b.x, b.y);
       const rPx = b.r * viewScale;
       if (scr.x + rPx < 0 || scr.y - rPx > viewHeight || scr.y + rPx < 0) {
         triggerGameOver('出界');
@@ -1770,7 +2102,6 @@
           glow: 'rgba(0, 170, 255, 0.45)'
         };
       }
-      // 灰黑色無磁絕緣軌道 ('NONE')
       return {
         main: '#64748b',
         light: '#cbd5e1',
@@ -1780,15 +2111,20 @@
       };
     }
 
-    function drawTrackSlab(s1, s2, u1, u2, thickness, isTop, pol) {
+    function drawTrackSlab(seg, isTop) {
+      const pol = isTop ? seg.topPol : seg.bottomPol;
       const pal = getPolarityPalette(pol);
-      const uOuter1 = isTop ? u1 - thickness : u1 + thickness;
-      const uOuter2 = isTop ? u2 - thickness : u2 + thickness;
+      const thickness = 32;
 
-      const p1 = worldToScreen(s1, u1);
-      const p2 = worldToScreen(s2, u2);
-      const p3 = worldToScreen(s2, uOuter2);
-      const p4 = worldToScreen(s1, uOuter1);
+      const y1 = isTop ? seg.yBot1 - seg.baseWidth1 * tuning.widthMult : seg.yBot1;
+      const y2 = isTop ? seg.yBot2 - seg.baseWidth2 * tuning.widthMult : seg.yBot2;
+      const yOuter1 = isTop ? y1 - thickness : y1 + thickness;
+      const yOuter2 = isTop ? y2 - thickness : y2 + thickness;
+
+      const p1 = worldToScreen(seg.x1, y1);
+      const p2 = worldToScreen(seg.x2, y2);
+      const p3 = worldToScreen(seg.x2, yOuter2);
+      const p4 = worldToScreen(seg.x1, yOuter1);
 
       // 2.5D 側邊立體厚度陰影
       const depthShiftX = -10 * viewScale;
@@ -1833,18 +2169,18 @@
       ctx.lineWidth = 1.5 * viewScale;
       ctx.stroke();
 
-      // 軌道表面極性刻度（N / S 或 絕緣斜紋）
+      // 軌道表面極性刻度（N / S 或 絕緣斜紋；上坡段加繪爬升牽引箭頭）
       const step = 95;
-      const firstMark = Math.ceil(s1 / step) * step;
-      const span = Math.max(1, s2 - s1);
+      const firstMark = Math.ceil(seg.x1 / step) * step;
+      const span = Math.max(1, seg.x2 - seg.x1);
       ctx.save();
-      for (let ms = firstMark; ms < s2 - 20; ms += step) {
-        const t = (ms - s1) / span;
-        const uSurf = u1 + (u2 - u1) * t;
-        const uMid = isTop ? uSurf - thickness * 0.52 : uSurf + thickness * 0.52;
-        const mp = worldToScreen(ms, uMid);
+      for (let mx = firstMark; mx < seg.x2 - 20; mx += step) {
+        const t = (mx - seg.x1) / span;
+        const ySurf = y1 + (y2 - y1) * t;
+        const yMid = isTop ? ySurf - thickness * 0.52 : ySurf + thickness * 0.52;
+        const mp = worldToScreen(mx, yMid);
         ctx.translate(mp.x, mp.y);
-        ctx.rotate(SLOPE_RAD);
+        ctx.rotate(seg.slopeAngle);
         if (pol === 'NONE') {
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
           ctx.lineWidth = 2 * viewScale;
@@ -1853,11 +2189,12 @@
           ctx.lineTo(8 * viewScale, 6 * viewScale);
           ctx.stroke();
         } else {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+          ctx.fillStyle = seg.slopeType === 'UP' ? 'rgba(253, 224, 71, 0.55)' : 'rgba(255, 255, 255, 0.3)';
           ctx.font = `900 ${Math.round(11 * viewScale)}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(pol, 0, 0);
+          const label = seg.slopeType === 'UP' ? `${pol} »` : pol;
+          ctx.fillText(label, 0, 0);
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
@@ -1866,26 +2203,31 @@
 
     function drawMagneticFieldLines() {
       const b = state.ball;
-      const seg = getSegmentAt(b.s);
+      const seg = getSegmentAt(b.x);
       if (!seg || b.lockedMagnet) return;
 
-      const ballScr = worldToScreen(b.s, b.u);
-      const topU = getSegTopUAt(seg, b.s);
+      const ballScr = worldToScreen(b.x, b.y);
+      const topY = getSegTopYAt(seg, b.x);
+      const botY = getSegBotYAt(seg, b.x);
+      const cosA = Math.cos(seg.slopeAngle);
+      const perpGravity = CONFIG.GRAVITY * cosA;
 
-      // 檢查上方軌道磁力線（寬軌時顯示「往上拉扯但張力不足」的閃爍虛線磁力線）
+      // 檢查上方軌道磁力線
       if (seg.topPol === 'N' || seg.topPol === 'S') {
-        const distTop = (b.u - b.r) - topU;
+        const distTop = ((b.y - topY) * cosA) - b.r;
         if (distTop > 2 && distTop <= CONFIG.MAG_PULL_RANGE) {
-          const isAttract = seg.topPol !== b.polarity;
+          const attract = isAttracting(b.polarity, seg.topPol);
+          const repel = isRepelling(b.polarity, seg.topPol);
           const ratio = distTop / CONFIG.MAG_FALLOFF_DIST;
-          const forceRatio = ((CONFIG.MAG_MAX_ACCEL * tuning.magStrength) / (1 + ratio * ratio)) / PERP_GRAVITY;
-          const anchor = worldToScreen(b.s + 14, topU);
+          const forceRatio = ((CONFIG.MAG_MAX_ACCEL * tuning.magStrength) / (1 + ratio * ratio)) / perpGravity;
+          const anchorX = b.x + 14;
+          const anchor = worldToScreen(anchorX, getSegTopYAt(seg, anchorX));
 
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(ballScr.x, ballScr.y);
           ctx.lineTo(anchor.x, anchor.y);
-          if (isAttract) {
+          if (attract) {
             const canHold = forceRatio >= 1.02;
             const pulse = 0.55 + 0.45 * Math.sin(state.time * 18);
             ctx.strokeStyle = canHold
@@ -1896,7 +2238,7 @@
               ctx.setLineDash([7 * viewScale, 6 * viewScale]);
               ctx.lineDashOffset = -state.time * 65;
             }
-          } else if (distTop < 95) {
+          } else if (repel && distTop < 95) {
             ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
             ctx.lineWidth = 2 * viewScale;
             ctx.setLineDash([4 * viewScale, 5 * viewScale]);
@@ -1911,16 +2253,18 @@
 
       // 空中時檢查下方軌道磁力線
       if (!b.attached && (seg.bottomPol === 'N' || seg.bottomPol === 'S')) {
-        const distBot = 0 - (b.u + b.r);
+        const distBot = ((botY - b.y) * cosA) - b.r;
         if (distBot > 2 && distBot <= CONFIG.MAG_PULL_RANGE) {
-          const isAttract = seg.bottomPol !== b.polarity;
-          if (isAttract || distBot < 95) {
-            const anchor = worldToScreen(b.s + 14, 0);
+          const attract = isAttracting(b.polarity, seg.bottomPol);
+          const repel = isRepelling(b.polarity, seg.bottomPol);
+          if (attract || (repel && distBot < 95)) {
+            const anchorX = b.x + 14;
+            const anchor = worldToScreen(anchorX, getSegBotYAt(seg, anchorX));
             ctx.save();
             ctx.beginPath();
             ctx.moveTo(ballScr.x, ballScr.y);
             ctx.lineTo(anchor.x, anchor.y);
-            ctx.strokeStyle = isAttract ? 'rgba(125, 211, 252, 0.42)' : 'rgba(248, 113, 113, 0.38)';
+            ctx.strokeStyle = attract ? 'rgba(125, 211, 252, 0.42)' : 'rgba(248, 113, 113, 0.38)';
             ctx.lineWidth = 1.8 * viewScale;
             ctx.setLineDash([6 * viewScale, 6 * viewScale]);
             ctx.stroke();
@@ -1933,25 +2277,32 @@
     function drawObstacles() {
       for (let i = 0; i < state.obstacles.length; i++) {
         const obs = state.obstacles[i];
-        if (obs.s2 < state.cameraS - 260 || obs.s1 > state.cameraS + 1400) continue;
+        if (obs.x2 < state.cameraX - 260 || obs.x1 > state.cameraX + 1400) continue;
+
+        const midX = (obs.x1 + obs.x2) * 0.5;
+        const seg = getSegmentAt(midX);
+        if (!seg) continue;
 
         if (obs.type === 'SPIKE') {
           const isBottom = obs.side === 'BOTTOM';
-          const baseU = isBottom ? 0 : -obs.trackWidth;
           const tipDir = isBottom ? -1 : 1;
           const toothW = 22;
-          const count = Math.max(1, Math.floor((obs.s2 - obs.s1) / toothW));
-          const step = (obs.s2 - obs.s1) / count;
+          const count = Math.max(1, Math.floor((obs.x2 - obs.x1) / toothW));
+          const step = (obs.x2 - obs.x1) / count;
 
           for (let k = 0; k < count; k++) {
-            const sL = obs.s1 + k * step;
-            const sR = sL + step;
-            const sM = (sL + sR) * 0.5;
-            const pL = worldToScreen(sL, baseU);
-            const pR = worldToScreen(sR, baseU);
-            const pTip = worldToScreen(sM, baseU + tipDir * obs.height);
+            const xL = obs.x1 + k * step;
+            const xR = xL + step;
+            const xM = (xL + xR) * 0.5;
 
-            // 2.5D 陰影側面
+            const baseYL = isBottom ? getSegBotYAt(seg, xL) : getSegTopYAt(seg, xL);
+            const baseYR = isBottom ? getSegBotYAt(seg, xR) : getSegTopYAt(seg, xR);
+            const baseYM = isBottom ? getSegBotYAt(seg, xM) : getSegTopYAt(seg, xM);
+
+            const pL = worldToScreen(xL, baseYL);
+            const pR = worldToScreen(xR, baseYR);
+            const pTip = worldToScreen(xM, baseYM + tipDir * obs.height);
+
             ctx.beginPath();
             ctx.moveTo(pL.x - 5 * viewScale, pL.y + 6 * viewScale);
             ctx.lineTo(pR.x - 5 * viewScale, pR.y + 6 * viewScale);
@@ -1960,7 +2311,6 @@
             ctx.fillStyle = '#450a0a';
             ctx.fill();
 
-            // 主三角尖刺
             const grad = ctx.createLinearGradient(pTip.x, pTip.y, pL.x, pL.y);
             grad.addColorStop(0, '#fda4af');
             grad.addColorStop(0.35, '#ef4444');
@@ -1978,10 +2328,15 @@
             ctx.stroke();
           }
         } else if (obs.type === 'BARRIER') {
-          const pTL = worldToScreen(obs.s1, obs.uTop);
-          const pTR = worldToScreen(obs.s2, obs.uTop);
-          const pBR = worldToScreen(obs.s2, obs.uBot);
-          const pBL = worldToScreen(obs.s1, obs.uBot);
+          const b1 = getSegBotYAt(seg, obs.x1);
+          const b2 = getSegBotYAt(seg, obs.x2);
+          const w1 = getSegEffWidthAt(seg, obs.x1);
+          const w2 = getSegEffWidthAt(seg, obs.x2);
+
+          const pTL = worldToScreen(obs.x1, b1 - w1 * obs.topRatio);
+          const pTR = worldToScreen(obs.x2, b2 - w2 * obs.topRatio);
+          const pBR = worldToScreen(obs.x2, b2 - w2 * obs.botRatio);
+          const pBL = worldToScreen(obs.x1, b1 - w1 * obs.botRatio);
 
           ctx.save();
           ctx.beginPath();
@@ -1996,10 +2351,9 @@
           ctx.lineWidth = 2.2 * viewScale;
           ctx.stroke();
 
-          // 中央高能電弧線
-          const midU = (obs.uTop + obs.uBot) * 0.5;
-          const m1 = worldToScreen(obs.s1, midU);
-          const m2 = worldToScreen(obs.s2, midU);
+          const midRatio = (obs.topRatio + obs.botRatio) * 0.5;
+          const m1 = worldToScreen(obs.x1, b1 - w1 * midRatio);
+          const m2 = worldToScreen(obs.x2, b2 - w2 * midRatio);
           ctx.beginPath();
           ctx.moveTo(m1.x, m1.y);
           ctx.lineTo(m2.x, m2.y);
@@ -2008,15 +2362,23 @@
           ctx.stroke();
           ctx.restore();
         } else if (obs.type === 'GATE') {
-          const curH = obs.maxHeight * (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.time * obs.speed + obs.phase)));
           const isBottom = obs.side === 'BOTTOM';
-          const u1 = isBottom ? 0 : -obs.trackWidth;
-          const u2 = isBottom ? -curH : -obs.trackWidth + curH;
+          const yBase1 = isBottom ? getSegBotYAt(seg, obs.x1) : getSegTopYAt(seg, obs.x1);
+          const yBase2 = isBottom ? getSegBotYAt(seg, obs.x2) : getSegTopYAt(seg, obs.x2);
+          const w1 = getSegEffWidthAt(seg, obs.x1);
+          const w2 = getSegEffWidthAt(seg, obs.x2);
 
-          const p1 = worldToScreen(obs.s1, u1);
-          const p2 = worldToScreen(obs.s2, u1);
-          const p3 = worldToScreen(obs.s2, u2);
-          const p4 = worldToScreen(obs.s1, u2);
+          const osc = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.time * obs.speed + obs.phase));
+          const h1 = w1 * obs.heightRatio * osc;
+          const h2 = w2 * obs.heightRatio * osc;
+
+          const yTip1 = isBottom ? yBase1 - h1 : yBase1 + h1;
+          const yTip2 = isBottom ? yBase2 - h2 : yBase2 + h2;
+
+          const p1 = worldToScreen(obs.x1, yBase1);
+          const p2 = worldToScreen(obs.x2, yBase2);
+          const p3 = worldToScreen(obs.x2, yTip2);
+          const p4 = worldToScreen(obs.x1, yTip1);
 
           ctx.save();
           ctx.beginPath();
@@ -2038,9 +2400,9 @@
     function drawStrongMagnets() {
       for (let i = 0; i < state.magnets.length; i++) {
         const mag = state.magnets[i];
-        if (mag.s + mag.fieldR < state.cameraS - 260 || mag.s - mag.fieldR > state.cameraS + 1400) continue;
+        if (mag.x + mag.fieldR < state.cameraX - 260 || mag.x - mag.fieldR > state.cameraX + 1400) continue;
 
-        const center = worldToScreen(mag.s, mag.u);
+        const center = worldToScreen(mag.x, mag.y);
         const isN = mag.polarity === 'N';
         const mainColor = isN ? '#ff3355' : '#00aaff';
         const glowColor = isN ? 'rgba(255, 51, 85, 0.25)' : 'rgba(0, 170, 255, 0.25)';
@@ -2107,7 +2469,7 @@
 
         // 若正吸住球體，繪製高壓鎖定電弧
         if (state.ball.lockedMagnet === mag) {
-          const bScr = worldToScreen(state.ball.s, state.ball.u);
+          const bScr = worldToScreen(state.ball.x, state.ball.y);
           ctx.beginPath();
           ctx.moveTo(center.x, center.y);
           ctx.lineTo(bScr.x, bScr.y);
@@ -2131,7 +2493,7 @@
       for (let i = 0; i < b.trail.length; i++) {
         const pt = b.trail[i];
         const ratio = (i + 1) / b.trail.length;
-        const pScr = worldToScreen(pt.s, pt.u);
+        const pScr = worldToScreen(pt.x, pt.y);
         ctx.beginPath();
         ctx.arc(pScr.x, pScr.y, b.r * viewScale * ratio * 0.72, 0, Math.PI * 2);
         ctx.fillStyle = pt.polarity === 'N'
@@ -2140,8 +2502,10 @@
         ctx.fill();
       }
 
-      const scr = worldToScreen(b.s, b.u);
+      const scr = worldToScreen(b.x, b.y);
       const rPx = b.r * viewScale;
+      const seg = getSegmentAt(b.x);
+      const slopeAng = seg ? seg.slopeAngle : RAD_DOWN;
 
       ctx.save();
       ctx.translate(scr.x, scr.y);
@@ -2152,8 +2516,8 @@
       ctx.fillStyle = isN ? 'rgba(255, 51, 85, 0.22)' : 'rgba(0, 170, 255, 0.22)';
       ctx.fill();
 
-      // 套用斜坡角度與形變擠壓
-      ctx.rotate(SLOPE_RAD);
+      // 套用局部軌道坡度與形變擠壓
+      ctx.rotate(slopeAng);
       ctx.scale(b.squashX, b.squashY);
 
       // 2.5D 立體球體漸層
@@ -2195,10 +2559,9 @@
     }
 
     function drawEffects() {
-      // 衝擊波環
       for (let i = 0; i < state.shockwaves.length; i++) {
         const sw = state.shockwaves[i];
-        const scr = worldToScreen(sw.s, sw.u);
+        const scr = worldToScreen(sw.x, sw.y);
         ctx.save();
         ctx.beginPath();
         ctx.arc(scr.x, scr.y, sw.r * viewScale, 0, Math.PI * 2);
@@ -2209,10 +2572,9 @@
         ctx.restore();
       }
 
-      // 粒子火花
       for (let i = 0; i < state.particles.length; i++) {
         const p = state.particles[i];
-        const scr = worldToScreen(p.s, p.u);
+        const scr = worldToScreen(p.x, p.y);
         ctx.save();
         ctx.beginPath();
         ctx.arc(scr.x, scr.y, p.r * viewScale * p.life, 0, Math.PI * 2);
@@ -2232,12 +2594,12 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-      // 背景遠景斜向速度線條
+      // 背景遠景速度線條
       ctx.save();
       for (let i = 0; i < state.bgLines.length; i++) {
         const line = state.bgLines[i];
-        const p1 = worldToScreen(state.cameraS + line.sOffset, line.u);
-        const p2 = worldToScreen(state.cameraS + line.sOffset + line.len, line.u);
+        const p1 = worldToScreen(state.cameraX + line.xOffset, state.cameraY + line.yOffset);
+        const p2 = worldToScreen(state.cameraX + line.xOffset + line.len, state.cameraY + line.yOffset);
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y);
@@ -2254,12 +2616,11 @@
         ctx.translate(sx, sy);
       }
 
-      // 繪製上下軌道區段（全程連續無斷開）
-      const slabThickness = 32;
+      // 繪製上下軌道區段（下坡 / 平坦 / 上坡連續無斷開）
       for (let i = 0; i < state.segments.length; i++) {
         const seg = state.segments[i];
-        drawTrackSlab(seg.s1, seg.s2, 0, 0, slabThickness, false, seg.bottomPol);
-        drawTrackSlab(seg.s1, seg.s2, getSegTopU1(seg), getSegTopU2(seg), slabThickness, true, seg.topPol);
+        drawTrackSlab(seg, false);
+        drawTrackSlab(seg, true);
       }
 
       drawMagneticFieldLines();
@@ -2277,13 +2638,13 @@
     btnPolarity.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (state.status === 'PLAYING') {
+      if (state.status === 'PLAYING' && !state.paused) {
         switchPolarity();
       }
     });
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (state.status === 'PLAYING') {
+      if (state.status === 'PLAYING' && !state.paused) {
         e.preventDefault();
         switchPolarity();
       }
@@ -2293,10 +2654,16 @@
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'KeyW' || e.code === 'KeyS') {
         e.preventDefault();
         if (e.repeat) return;
-        if (state.status === 'PLAYING') {
+        if (state.status === 'PLAYING' && !state.paused) {
           switchPolarity();
         } else if (state.status === 'START' || state.status === 'GAMEOVER') {
           startGame();
+        }
+      } else if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (!tuningPanel.classList.contains('hidden')) {
+          closeTuningPanel();
+        } else if (state.status === 'PLAYING') {
+          setPaused(!state.paused);
         }
       }
     });
@@ -2311,8 +2678,81 @@
       startGame();
     });
 
+    btnHudRestart.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+
+    btnPause.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.status === 'PLAYING') {
+        tuningPanel.classList.add('hidden');
+        settingsBackdrop.classList.add('hidden');
+        btnTuning.classList.remove('active');
+        state.pausedBySettings = false;
+        setPaused(!state.paused);
+      }
+    });
+
+    btnResume.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPaused(false);
+    });
+
+    function openTuningPanel() {
+      tuningPanel.classList.remove('hidden');
+      settingsBackdrop.classList.remove('hidden');
+      btnTuning.classList.add('active');
+      if (state.status === 'PLAYING' && !state.paused) {
+        state.paused = true;
+        state.pausedBySettings = true;
+      }
+    }
+
+    function closeTuningPanel() {
+      tuningPanel.classList.add('hidden');
+      settingsBackdrop.classList.add('hidden');
+      btnTuning.classList.remove('active');
+      if (state.status === 'PLAYING' && state.pausedBySettings) {
+        state.paused = false;
+        state.pausedBySettings = false;
+      }
+    }
+
+    btnTuning.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = tuningPanel.classList.contains('hidden');
+      if (willOpen) {
+        openTuningPanel();
+      } else {
+        closeTuningPanel();
+      }
+    });
+
+    settingsBackdrop.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeTuningPanel();
+    });
+
+    btnPauseRestart.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+
+    btnPauseHome.addEventListener('click', (e) => {
+      e.stopPropagation();
+      goToHome();
+    });
+
+    btnEndHome.addEventListener('click', (e) => {
+      e.stopPropagation();
+      goToHome();
+    });
+
     function syncMuteButtonsUI() {
-      btnMute.textContent = sound.muted ? '🔇' : '🔊';
+      iconSoundOn.style.display = sound.muted ? 'none' : 'block';
+      iconSoundOff.style.display = sound.muted ? 'block' : 'none';
       btnPanelMute.textContent = sound.muted ? '靜音' : '開啟';
     }
 
@@ -2331,17 +2771,48 @@
       toggleMute();
     });
 
-    btnTuning.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = tuningPanel.classList.contains('hidden');
-      tuningPanel.classList.toggle('hidden', !willOpen);
-      btnTuning.classList.toggle('active', willOpen);
-    });
-
     btnWidthMode.addEventListener('click', (e) => {
       e.stopPropagation();
       tuning.dynamicWidth = !tuning.dynamicWidth;
       btnWidthMode.textContent = tuning.dynamicWidth ? '動態寬度' : '固定寬度';
+    });
+
+    // 設定 1：切換「異極相吸 / 同極相吸」
+    btnRuleMode.addEventListener('click', (e) => {
+      e.stopPropagation();
+      tuning.sameColorAttracts = !tuning.sameColorAttracts;
+      btnRuleMode.textContent = tuning.sameColorAttracts ? '同極相吸' : '異極相吸';
+      btnRuleMode.classList.toggle('alt-active', tuning.sameColorAttracts);
+      updateRuleTagsUI();
+
+      // 若還在首頁預覽狀態，自動同步球體極性讓展示球貼住軌道
+      if (state.status === 'START') {
+        state.ball.polarity = getAttractingBallPolarityFor('S');
+        updatePolarityButtonUI();
+      }
+    });
+
+    // 設定 2：切換「隨機變換 / 上紅下藍固定」
+    btnTrackColorMode.addEventListener('click', (e) => {
+      e.stopPropagation();
+      tuning.fixedTrackPolarity = !tuning.fixedTrackPolarity;
+      btnTrackColorMode.textContent = tuning.fixedTrackPolarity ? '上紅下藍' : '隨機變換';
+      btnTrackColorMode.classList.toggle('alt-active', tuning.fixedTrackPolarity);
+
+      // 即時套用到現有非絕緣軌道段落
+      for (let i = 0; i < state.segments.length; i++) {
+        const seg = state.segments[i];
+        if (seg.bottomPol !== 'NONE' && seg.topPol !== 'NONE') {
+          if (tuning.fixedTrackPolarity) {
+            seg.topPol = 'N';
+            seg.bottomPol = 'S';
+          } else {
+            const bPol = randomPolarity();
+            seg.bottomPol = bPol;
+            seg.topPol = randomPolarity(bPol);
+          }
+        }
+      }
     });
 
     sliderWidth.addEventListener('input', () => {
@@ -2357,13 +2828,21 @@
     btnResetTuning.addEventListener('click', (e) => {
       e.stopPropagation();
       tuning.dynamicWidth = true;
+      tuning.sameColorAttracts = false;
+      tuning.fixedTrackPolarity = false;
       tuning.widthMult = 1.0;
       tuning.magStrength = 1.0;
+
       btnWidthMode.textContent = '動態寬度';
+      btnRuleMode.textContent = '異極相吸';
+      btnRuleMode.classList.remove('alt-active');
+      btnTrackColorMode.textContent = '隨機變換';
+      btnTrackColorMode.classList.remove('alt-active');
       sliderWidth.value = '1.00';
       sliderMag.value = '1.00';
       valWidthMult.textContent = '1.00';
       valMagStrength.textContent = '1.00';
+      updateRuleTagsUI();
     });
 
     // ============================================================================
@@ -2384,6 +2863,8 @@
     window.addEventListener('load', () => {
       updateBestHUD();
       syncMuteButtonsUI();
+      updateRuleTagsUI();
+      updateHudButtonsVisibility();
       resetWorld();
       requestAnimationFrame(gameLoop);
     });
