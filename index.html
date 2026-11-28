@@ -880,7 +880,7 @@
      * 核心配置：
      * 1. N 極（藍色 #00aaff）/ S 極（紅色 #ff3355），預設「同色相吸、異色彈跳」。
      * 2. 三種星等難度：
-     *    - ★（簡單）：上下顏色固定（上紅下藍）、障礙少、灰色無磁路多、平穩慢速。
+     *    - ★（簡單）：上下顏色固定（上紅下藍）、障礙偏少、速度平穩並緩慢加快。
      *    - ★★（普通）：上下顏色不固定、障礙中等、溫和速度。
      *    - ★★★（困難）：上下顏色不固定、隨距離逐漸加速、高密度多元障礙。
      * 3. 暫停時亦可直接點擊右上角設定齒輪進入設定面板。
@@ -912,17 +912,18 @@
       INPUT_BUFFER_TIME: 0.14,        // 提前按鍵緩衝時間（秒）
 
       MIN_LOOKAHEAD_UNITS: 540,       // 球前方至少保留的世界可視預判距離
-      STORAGE_KEY: 'magroll_best_meters_zh_v4'
+      STORAGE_KEY: 'magroll_best_meters_zh_v4' // 舊版單一紀錄鍵；各難度紀錄以此加上後綴
     };
 
     const DIFFICULTY_PRESETS = {
       EASY: {
-        baseSpeed: 245,               // 較慢的平穩初始速度
-        maxSpeed: 285,
-        accelPerMeter: 0.06,          // 幾乎不加速，保持從容節奏
+        baseSpeed: 265,               // 平穩初始速度
+        maxSpeed: 345,
+        accelPerMeter: 0.12,          // 緩慢加速（約 670 公尺達上限）
         fixedColors: true,            // 上下顏色固定（上紅 S、下藍 N）
-        obstacleChance: 0.42,         // 障礙少
-        grayTrackWeight: 0.34         // 灰色無磁路多
+        obstacleChance: 0.55,         // 障礙偏少
+        doubleSpikeChance: 0.3,       // 窄軌出現「先下後上」連續尖刺的機率
+        grayTrackWeight: 0.24         // 灰色無磁路
       },
       NORMAL: {
         baseSpeed: 275,               // 放慢的初始速度
@@ -1188,9 +1189,18 @@
       magStrength: 1.0
     };
 
-    function loadBestMeters() {
+    // 最高紀錄依難度分別儲存
+    function bestStorageKey(diffKey) {
+      return `${CONFIG.STORAGE_KEY}_${diffKey}`;
+    }
+
+    function loadBestMeters(diffKey) {
       try {
-        const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+        let raw = localStorage.getItem(bestStorageKey(diffKey));
+        // 舊版紀錄未區分難度，沿用到預設的二星（普通）模式
+        if (raw === null && diffKey === 'NORMAL') {
+          raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+        }
         const val = parseInt(raw, 10);
         return Number.isFinite(val) && val > 0 ? val : 0;
       } catch (err) {
@@ -1198,9 +1208,9 @@
       }
     }
 
-    function saveBestMeters(val) {
+    function saveBestMeters(diffKey, val) {
       try {
-        localStorage.setItem(CONFIG.STORAGE_KEY, String(val));
+        localStorage.setItem(bestStorageKey(diffKey), String(val));
       } catch (err) {}
     }
 
@@ -1214,7 +1224,11 @@
       cameraY: 0,
       speed: DIFFICULTY_PRESETS.NORMAL.baseSpeed,
       distanceMeters: 0,
-      bestMeters: loadBestMeters(),
+      bestByDiff: {
+        EASY: loadBestMeters('EASY'),
+        NORMAL: loadBestMeters('NORMAL'),
+        HARD: loadBestMeters('HARD')
+      },
       nextMilestone: 100,
       milestoneTimer: 0,
       shakeTimer: 0,
@@ -1448,13 +1462,25 @@
             });
           }
         } else if (sub < 0.78) {
-          const seg = appendTrackConnected(460, 'FLAT', 'NARROW', bPol, tPol);
+          const isDouble = hasObstacle && Math.random() < preset.doubleSpikeChance;
+          const seg = appendTrackConnected(isDouble ? 640 : 460, 'FLAT', 'NARROW', bPol, tPol);
           if (hasObstacle) {
+            const firstX = isDouble ? 125 : 175;
             state.obstacles.push({
               type: 'SPIKE',
               side: 'BOTTOM',
-              x1: seg.x1 + 175,
-              x2: seg.x1 + 285,
+              x1: seg.x1 + firstX,
+              x2: seg.x1 + firstX + 110,
+              height: 26
+            });
+          }
+          if (isDouble) {
+            // 間距刻意比普通模式寬，保留切換反應時間
+            state.obstacles.push({
+              type: 'SPIKE',
+              side: 'TOP',
+              x1: seg.x1 + 430,
+              x2: seg.x1 + 530,
               height: 26
             });
           }
@@ -1638,9 +1664,10 @@
     }
 
     function updateBestHUD() {
-      hudBest.textContent = `最高 ${state.bestMeters} 公尺`;
-      startBestPill.textContent = `最高 ${state.bestMeters} 公尺`;
-      startBestPill.classList.toggle('hidden', state.bestMeters <= 0);
+      const best = state.bestByDiff[state.difficulty];
+      hudBest.textContent = `最高 ${best} 公尺`;
+      startBestPill.textContent = `最高 ${best} 公尺`;
+      startBestPill.classList.toggle('hidden', best <= 0);
     }
 
     function updateHudButtonsVisibility() {
@@ -1677,6 +1704,7 @@
       const preset = DIFFICULTY_PRESETS[diffKey] || DIFFICULTY_PRESETS.NORMAL;
       tuning.fixedTrackPolarity = preset.fixedColors;
       syncTrackColorModeUI();
+      updateBestHUD();
 
       if (!silent) {
         sound.playSwitch(diffKey === 'EASY' ? 'N' : 'S');
@@ -1861,16 +1889,16 @@
       spawnParticles(state.ball.x, state.ball.y, getPolarityColor(state.ball.polarity), 26, 1.5);
       spawnShockwave(state.ball.x, state.ball.y, '#ffffff', 120);
 
-      const isNewRecord = state.distanceMeters > state.bestMeters;
+      const isNewRecord = state.distanceMeters > state.bestByDiff[state.difficulty];
       if (isNewRecord) {
-        state.bestMeters = state.distanceMeters;
-        saveBestMeters(state.bestMeters);
+        state.bestByDiff[state.difficulty] = state.distanceMeters;
+        saveBestMeters(state.difficulty, state.distanceMeters);
         updateBestHUD();
       }
 
       endOutcomeTitle.textContent = outcomeText;
       endDistance.textContent = `${state.distanceMeters} 公尺`;
-      endBest.textContent = `最高 ${state.bestMeters} 公尺`;
+      endBest.textContent = `最高 ${state.bestByDiff[state.difficulty]} 公尺`;
       newRecordBadge.classList.toggle('hidden', !isNewRecord || state.distanceMeters === 0);
 
       pauseScreen.classList.add('hidden');
