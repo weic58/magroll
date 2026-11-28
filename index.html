@@ -370,47 +370,6 @@
     }
 
     /* 底部中央單字磁極切換大按鈕（N 藍 / S 紅） */
-    .bottom-controls {
-      position: absolute;
-      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .polarity-btn {
-      width: 94px;
-      height: 94px;
-      border-radius: 50%;
-      border: 3px solid rgba(255, 255, 255, 0.45);
-      color: #ffffff;
-      font-size: 38px;
-      font-weight: 900;
-      line-height: 1;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.07s ease, box-shadow 0.16s ease, background 0.16s ease;
-    }
-
-    .polarity-btn.pole-n {
-      background: radial-gradient(circle at 32% 28%, #7dd3fc, #00aaff 55%, #0369a1 100%);
-      box-shadow: 0 10px 30px var(--n-glow), inset 0 3px 6px rgba(255, 255, 255, 0.5);
-    }
-
-    .polarity-btn.pole-s {
-      background: radial-gradient(circle at 32% 28%, #ff758f, #ff3355 55%, #9f1239 100%);
-      box-shadow: 0 10px 30px var(--s-glow), inset 0 3px 6px rgba(255, 255, 255, 0.5);
-    }
-
-    .polarity-btn:active {
-      transform: scale(0.9);
-    }
-
     /* 首頁、暫停與結束畫面覆蓋層 */
     .overlay-screen {
       position: absolute;
@@ -452,6 +411,10 @@
       background: linear-gradient(90deg, #38bdf8, #f8fafc 50%, #ff4d6d);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+    }
+
+    .rule-tags.hidden {
+      display: none;
     }
 
     .rule-tags {
@@ -720,7 +683,7 @@
     .tutorial-hint {
       position: absolute;
       left: 50%;
-      bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%);
       width: max-content;
       max-width: calc(100vw - 32px);
@@ -735,6 +698,16 @@
       line-height: 1.5;
       pointer-events: none;
       z-index: 15;
+    }
+
+    /* 橫向畫面靠右下，避免遮住尖刺 */
+    @media (orientation: landscape) {
+      .tutorial-hint {
+        left: auto;
+        right: calc(16px + env(safe-area-inset-right, 0px));
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        transform: none;
+      }
     }
 
     .tutorial-hint.hidden {
@@ -851,11 +824,6 @@
 
     <!-- 新手引導 -->
     <div class="tutorial-hint hidden" id="tutorialHint" role="status">前方有尖刺！<br />點一下畫面切換磁極</div>
-
-    <!-- 底部中央大型磁極按鈕（N 藍 / S 紅） -->
-    <div class="bottom-controls">
-      <button class="polarity-btn pole-n" id="btnPolarity">N</button>
-    </div>
 
     <!-- 極簡首頁 -->
     <div class="overlay-screen" id="startScreen">
@@ -1018,7 +986,11 @@
       GAUGE_MAX: 100,                 // 能量球得分（含連擊倍率）集滿此值進入無限模式
       INFINITE_SECONDS: 6,            // 無限模式約略持續秒數
       INFINITE_SPEED_MULT: 1.6,       // 無限模式速度倍率
-      INFINITE_BUFFER_SECONDS: 1.6    // 結束後到下一個障礙的緩衝時間（依速度換算距離）
+      INFINITE_BUFFER_SECONDS: 1.6,   // 結束後到下一個障礙的緩衝時間（依速度換算距離）
+      INFINITE_TRACK_WIDTH: 128,      // 無限模式窄軌間距（越小撞擊越密集）
+      INFINITE_BOUNCE_SPEED: 420,     // 無限模式上下彈撞速度
+      PINCH_IN_DIST: 220,             // 軌道收窄的過渡距離
+      PINCH_OUT_DIST: 260             // 軌道恢復的過渡距離
     };
 
     const DIFFICULTY_PRESETS = {
@@ -1286,7 +1258,7 @@
     const btnPanelMute = document.getElementById('btnPanelMute');
 
     const milestoneBanner = document.getElementById('milestoneBanner');
-    const btnPolarity = document.getElementById('btnPolarity');
+    const ruleTags = document.querySelector('.rule-tags');
 
     const startScreen = document.getElementById('startScreen');
     const tagAttractRule = document.getElementById('tagAttractRule');
@@ -1403,6 +1375,8 @@
       infinite: false,
       infiniteStartX: 0,
       infiniteEndX: 0,
+      pinch: null,              // 窄軌區間 { startX, endX }
+      bounceDir: -1,            // 彈撞方向：-1 往上、1 往下
       clearUntilX: -Infinity,   // 此座標之前不放障礙與強磁
       orbs: [],
       tutorial: false,
@@ -1534,7 +1508,15 @@
       const span = Math.max(1, seg.x2 - seg.x1);
       const t = Math.max(0, Math.min(1, (x - seg.x1) / span));
       const baseW = seg.baseWidth1 + (seg.baseWidth2 - seg.baseWidth1) * t;
-      return baseW * tuning.widthMult;
+      return applyPinch(baseW * tuning.widthMult, x);
+    }
+
+    // 無限模式窄軌：在區間頭尾平滑收窄與恢復
+    function applyPinch(width, x) {
+      const p = state.pinch;
+      if (!p || x <= p.startX || x >= p.endX) return width;
+      const amount = Math.min(1, (x - p.startX) / CONFIG.PINCH_IN_DIST, (p.endX - x) / CONFIG.PINCH_OUT_DIST);
+      return width - Math.max(0, width - CONFIG.INFINITE_TRACK_WIDTH) * amount;
     }
 
     function getSegTopYAt(seg, x) {
@@ -1824,6 +1806,10 @@
       state.infiniteStartX = state.cameraX;
       state.infiniteEndX = state.cameraX + length;
       state.clearUntilX = state.infiniteEndX + baseSpeed * CONFIG.INFINITE_BUFFER_SECONDS;
+      state.pinch = { startX: state.cameraX, endX: state.infiniteEndX };
+      state.bounceDir = b.attached === 'TOP' ? 1 : -1;
+      b.attached = null;
+      b.coyoteTimer = 0;
       b.lockedMagnet = null;
       clearHazards();
 
@@ -1833,6 +1819,49 @@
       sound.playMilestone();
       spawnShockwave(b.x, b.y, '#fde047', 160);
       spawnParticles(b.x, b.y, '#fde047', 24, 1.4);
+    }
+
+    // 無限模式：球在窄軌間自動來回彈撞
+    function updateBounce(dt, seg, botY, topY, cosA, slopeVy) {
+      const b = state.ball;
+      if (!seg) return;
+      b.attached = null;
+      b.coyoteTimer = 0;
+      b.vy = slopeVy + state.bounceDir * CONFIG.INFINITE_BOUNCE_SPEED;
+      b.y += b.vy * dt;
+
+      const topLimit = topY + b.r / cosA;
+      const botLimit = botY - b.r / cosA;
+      const hitTop = state.bounceDir < 0 && b.y <= topLimit;
+      const hitBottom = state.bounceDir > 0 && b.y >= botLimit;
+      b.y = Math.max(topLimit, Math.min(botLimit, b.y));
+      if (!hitTop && !hitBottom) return;
+
+      // 撞擊：反向、切換成被該軌排斥的顏色並加上特效
+      const railPol = hitTop ? seg.topPol : seg.bottomPol;
+      state.bounceDir = hitTop ? 1 : -1;
+      if (railPol !== 'NONE') {
+        b.polarity = getAttractingBallPolarityFor(railPol) === 'N' ? 'S' : 'N';
+      }
+      b.squashX = 1.3;
+      b.squashY = 0.72;
+      state.shakeTimer = 0.07;
+      state.shakeIntensity = 3.5;
+      sound.playSnap();
+      const hitY = hitTop ? topY : botY;
+      const color = getPolarityColor(b.polarity);
+      spawnShockwave(b.x, hitY, color, 58);
+      spawnParticles(b.x, hitY, color, 9, 0.95);
+    }
+
+    // 結束時讓球落回下軌
+    function releaseFromBounce() {
+      const b = state.ball;
+      const seg = getSegmentAt(b.x);
+      if (seg && seg.bottomPol !== 'NONE') {
+        b.polarity = getAttractingBallPolarityFor(seg.bottomPol);
+      }
+      b.vy = (seg ? state.speed * Math.sin(seg.slopeAngle) : 0) + 200;
     }
 
     function updateInfinite() {
@@ -1846,6 +1875,7 @@
       state.infinite = false;
       energyGauge.classList.remove('active');
       setGauge(0);
+      releaseFromBounce();
       showBanner('恢復正常');
       state.milestoneTimer = 1.0;
     }
@@ -1986,14 +2016,9 @@
       });
     }
 
-    function updatePolarityButtonUI() {
-      const isN = state.ball.polarity === 'N';
-      btnPolarity.textContent = state.ball.polarity;
-      btnPolarity.classList.toggle('pole-n', isN);
-      btnPolarity.classList.toggle('pole-s', !isN);
-    }
-
     function updateRuleTagsUI() {
+      // 規則說明只在第一次遊玩（完成新手引導前）顯示
+      ruleTags.classList.toggle('hidden', prefs.tutorialDone);
       if (tuning.sameColorAttracts) {
         tagAttractRule.innerHTML = '<span class="tag-dot-n"></span><span class="tag-dot-s"></span>同色相吸';
         tagRepelRule.textContent = '異色彈跳';
@@ -2076,8 +2101,14 @@
         tutorialHint.classList.add('hidden');
       }
       b.polarity = b.polarity === 'N' ? 'S' : 'N';
-      updatePolarityButtonUI();
       sound.playSwitch(b.polarity);
+
+      // 無限模式中點擊可立即反彈方向
+      if (state.infinite) {
+        state.bounceDir *= -1;
+        spawnShockwave(b.x, b.y, getPolarityColor(b.polarity), 46);
+        return;
+      }
 
       const polColor = getPolarityColor(b.polarity);
       const seg = getSegmentAt(b.x);
@@ -2155,6 +2186,7 @@
       state.energy = 0;
       state.gauge = 0;
       state.infinite = false;
+      state.pinch = null;
       state.clearUntilX = -Infinity;
       energyGauge.classList.remove('active');
       setGauge(0);
@@ -2203,7 +2235,6 @@
       b.immuneMagnetId = -1;
 
       hudDistance.textContent = '0 公尺';
-      updatePolarityButtonUI();
     }
 
     function setPaused(paused) {
@@ -2216,7 +2247,7 @@
     function startGame() {
       sound.unlock();
       commitRecord();          // 中途重來也保留成績
-      state.tutorial = state.difficulty === 'EASY' && !prefs.tutorialDone;
+      state.tutorial = !prefs.tutorialDone;   // 第一次遊玩（任何難度）才引導
       resetWorld();
       state.status = 'PLAYING';
       state.runCustom = isCustomTuning();
@@ -2240,6 +2271,7 @@
       state.status = 'START';
       resetWorld();
       hudEnergy.classList.add('hidden');
+      updateRuleTagsUI();
       energyGauge.classList.add('hidden');
       updateCustomNote();
       state.paused = false;
@@ -2445,7 +2477,9 @@
       // ------------------------------------------------------------------------
       // 狀況 A：貼軌滾動狀態檢查
       // ------------------------------------------------------------------------
-      if (!b.lockedMagnet) {
+      if (state.infinite) {
+        updateBounce(dt, seg, botY, topY, cosA, slopeVy);
+      } else if (!b.lockedMagnet) {
         if (b.attached === 'BOTTOM') {
           if (!seg) {
             b.attached = null;
@@ -2728,24 +2762,35 @@
       const pal = getPolarityPalette(pol);
       const thickness = 32;
 
-      const y1 = isTop ? seg.yBot1 - seg.baseWidth1 * tuning.widthMult : seg.yBot1;
-      const y2 = isTop ? seg.yBot2 - seg.baseWidth2 * tuning.widthMult : seg.yBot2;
-      const yOuter1 = isTop ? y1 - thickness : y1 + thickness;
-      const yOuter2 = isTop ? y2 - thickness : y2 + thickness;
+      const surfaceY = (x) => (isTop ? getSegTopYAt(seg, x) : getSegBotYAt(seg, x));
+      const pinch = state.pinch;
+      const curved = isTop && pinch && seg.x2 > pinch.startX && seg.x1 < pinch.endX;
+      const steps = curved ? Math.ceil((seg.x2 - seg.x1) / 20) : 1;
+      const outerShift = isTop ? -thickness : thickness;
+      const surface = [];
+      const outer = [];
+      for (let i = 0; i <= steps; i++) {
+        const x = seg.x1 + ((seg.x2 - seg.x1) * i) / steps;
+        const y = surfaceY(x);
+        surface.push(worldToScreen(x, y));
+        outer.push(worldToScreen(x, y + outerShift));
+      }
 
-      const p1 = worldToScreen(seg.x1, y1);
-      const p2 = worldToScreen(seg.x2, y2);
-      const p3 = worldToScreen(seg.x2, yOuter2);
-      const p4 = worldToScreen(seg.x1, yOuter1);
+      const p1 = surface[0];
+      const p4 = outer[0];
+      const tracePath = (points, dx = 0, dy = 0, move = true) => {
+        points.forEach((pt, i) => {
+          if (i === 0 && move) ctx.moveTo(pt.x + dx, pt.y + dy);
+          else ctx.lineTo(pt.x + dx, pt.y + dy);
+        });
+      };
 
       const depthShiftX = -10 * viewScale;
       const depthShiftY = 12 * viewScale;
 
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.lineTo(p2.x + depthShiftX, p2.y + depthShiftY);
-      ctx.lineTo(p1.x + depthShiftX, p1.y + depthShiftY);
+      tracePath(surface);
+      tracePath([...surface].reverse(), depthShiftX, depthShiftY, false);
       ctx.closePath();
       ctx.fillStyle = pal.side;
       ctx.fill();
@@ -2755,35 +2800,29 @@
       slabGrad.addColorStop(1, pal.side);
 
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.lineTo(p3.x, p3.y);
-      ctx.lineTo(p4.x, p4.y);
+      tracePath(surface);
+      tracePath([...outer].reverse(), 0, 0, false);
       ctx.closePath();
       ctx.fillStyle = slabGrad;
       ctx.fill();
 
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      tracePath(surface);
       ctx.strokeStyle = pol === 'NONE' ? '#64748b' : pal.main;
       ctx.lineWidth = (pol === 'NONE' ? 3.5 : 5) * viewScale;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      tracePath(surface);
       ctx.strokeStyle = pol === 'NONE' ? 'rgba(203, 213, 225, 0.35)' : pal.light;
       ctx.lineWidth = 1.5 * viewScale;
       ctx.stroke();
 
       const step = 95;
       const firstMark = Math.ceil(seg.x1 / step) * step;
-      const span = Math.max(1, seg.x2 - seg.x1);
       ctx.save();
       for (let mx = firstMark; mx < seg.x2 - 20; mx += step) {
-        const t = (mx - seg.x1) / span;
-        const ySurf = y1 + (y2 - y1) * t;
+        const ySurf = surfaceY(mx);
         const yMid = isTop ? ySurf - thickness * 0.52 : ySurf + thickness * 0.52;
         const mp = worldToScreen(mx, yMid);
         ctx.translate(mp.x, mp.y);
@@ -2811,7 +2850,7 @@
     function drawMagneticFieldLines() {
       const b = state.ball;
       const seg = getSegmentAt(b.x);
-      if (!seg || b.lockedMagnet) return;
+      if (!seg || b.lockedMagnet || state.infinite) return;
 
       const ballScr = worldToScreen(b.x, b.y);
       const topY = getSegTopYAt(seg, b.x);
@@ -3332,14 +3371,6 @@
     window.addEventListener('blur', autoPause);
     window.addEventListener('pagehide', autoPause);
 
-    btnPolarity.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (state.status === 'PLAYING' && !state.paused) {
-        switchPolarity();
-      }
-    });
-
     canvas.addEventListener('pointerdown', (e) => {
       if (state.status === 'PLAYING' && !state.paused) {
         e.preventDefault();
@@ -3499,7 +3530,6 @@
         const startSeg = getSegmentAt(state.ball.x);
         const botPol = startSeg && startSeg.bottomPol !== 'NONE' ? startSeg.bottomPol : 'N';
         state.ball.polarity = getAttractingBallPolarityFor(botPol);
-        updatePolarityButtonUI();
       }
     });
 
