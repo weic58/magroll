@@ -345,7 +345,7 @@
     /* 每 100 公尺里程碑提示 */
     .milestone-banner {
       position: absolute;
-      top: calc(126px + env(safe-area-inset-top, 0px));
+      top: calc(150px + env(safe-area-inset-top, 0px));
       left: 50%;
       transform: translate(-50%, -10px) scale(0.88);
       background: rgba(15, 23, 42, 0.9);
@@ -713,6 +713,25 @@
     .tutorial-hint.hidden {
       display: none;
     }
+
+    .hud-lives {
+      font-size: 17px;
+      letter-spacing: 3px;
+      line-height: 1.1;
+      color: #fb7185;
+    }
+
+    .hud-lives.hidden {
+      display: none;
+    }
+
+    .mission-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: #a7f3d0;
+      text-align: center;
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
@@ -724,6 +743,7 @@
       <div class="distance-box">
         <div class="hud-distance-main" id="hudDistance">0 公尺</div>
         <div class="hud-best-sub" id="hudBest">最高 0 公尺</div>
+        <div class="hud-lives hidden" id="hudLives" aria-label="剩餘生命">♥♥♥</div>
         <div class="hud-energy hidden" id="hudEnergy">能量 0</div>
         <div class="energy-gauge hidden" id="energyGauge" role="progressbar" aria-label="無限模式能量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="energy-gauge-fill" id="energyGaugeFill"></div>
@@ -854,6 +874,8 @@
 
         <div class="record-pill hidden" id="startBestPill">最高 0 公尺</div>
 
+        <div class="mission-text" id="startMission"></div>
+
         <!-- 開始鈕與無文字入口網樹狀圖示並排 -->
         <div class="modal-primary-row">
           <button class="primary-btn" id="btnStart">開始</button>
@@ -909,6 +931,7 @@
         <div class="end-distance-big" id="endDistance">0 公尺</div>
         <div class="end-best-text" id="endBest">最高 0 公尺</div>
         <div class="end-energy-text" id="endEnergy">能量 0</div>
+        <div class="mission-text" id="endMission"></div>
 
         <!-- 再玩一次鈕與無文字首頁、入口網圖示並排 -->
         <div class="modal-primary-row">
@@ -967,7 +990,7 @@
 
       WIDTH_STANDARD: 248,            // 標準上下軌道間距（吸得住天花板）
       WIDTH_NARROW: 172,              // 窄軌上下軌道間距（高速切換）
-      WIDTH_WIDE: 405,                // 寬軌上下軌道間距（吸上去但沒吸到又掉落）
+      WIDTH_WIDE: 405,                // 寬軌上下軌道間距
 
       COYOTE_TIME: 0.12,              // 離軌寬容時間（秒）
       INPUT_BUFFER_TIME: 0.14,        // 提前按鍵緩衝時間（秒）
@@ -989,8 +1012,13 @@
       INFINITE_BUFFER_SECONDS: 1.6,   // 結束後到下一個障礙的緩衝時間（依速度換算距離）
       INFINITE_TRACK_WIDTH: 128,      // 無限模式窄軌間距（越小撞擊越密集）
       INFINITE_BOUNCE_SPEED: 420,     // 無限模式上下彈撞速度
-      PINCH_IN_DIST: 220,             // 軌道收窄的過渡距離
-      PINCH_OUT_DIST: 260             // 軌道恢復的過渡距離
+      PINCH_SECONDS: 1.1,             // 窄軌漸變收窄／恢復所需時間
+
+      MAX_LIVES: 3,                   // 可失誤兩次，第三次結束
+      INVULN_SECONDS: 1.6,            // 受傷後無敵時間
+      MAGNET_HOLD_SECONDS: 1.6,       // 被強磁吸住後的掙脫時限
+      TOP_PULL_RATIO: 2.0,            // 吸向天花板的最低磁力（重力倍數）
+      HEART_CHANCE: 0.12              // 生命不足時能量球改為愛心的機率
     };
 
     const DIFFICULTY_PRESETS = {
@@ -1285,6 +1313,9 @@
     const energyGaugeFill = document.getElementById('energyGaugeFill');
     const hudNote = document.getElementById('hudNote');
     const endEnergy = document.getElementById('endEnergy');
+    const hudLives = document.getElementById('hudLives');
+    const startMission = document.getElementById('startMission');
+    const endMission = document.getElementById('endMission');
     const tutorialHint = document.getElementById('tutorialHint');
 
     const tuning = {
@@ -1322,7 +1353,7 @@
 
     // 玩家偏好（難度、靜音、是否完成新手引導）
     function loadPrefs() {
-      const prefs = { difficulty: 'NORMAL', muted: false, tutorialDone: false };
+      const prefs = { difficulty: 'NORMAL', muted: false, tutorialDone: false, mission: 0, seen: {} };
       try {
         const saved = JSON.parse(localStorage.getItem(CONFIG.PREFS_KEY)) || {};
         if (Object.prototype.hasOwnProperty.call(DIFFICULTY_PRESETS, saved.difficulty)) {
@@ -1330,6 +1361,8 @@
         }
         prefs.muted = saved.muted === true;
         prefs.tutorialDone = saved.tutorialDone === true;
+        if (Number.isInteger(saved.mission) && saved.mission > 0) prefs.mission = saved.mission;
+        if (saved.seen && typeof saved.seen === 'object') prefs.seen = saved.seen;
       } catch (err) {}
       return prefs;
     }
@@ -1375,8 +1408,11 @@
       infinite: false,
       infiniteStartX: 0,
       infiniteEndX: 0,
-      pinch: null,              // 窄軌區間 { startX, endX }
       bounceDir: -1,            // 彈撞方向：-1 往上、1 往下
+      pinchAmt: 0,              // 窄軌漸變進度 0～1
+      lives: 3,
+      invuln: 0,
+      run: { orbs: 0, infinite: 0, hurt: false },
       clearUntilX: -Infinity,   // 此座標之前不放障礙與強磁
       orbs: [],
       tutorial: false,
@@ -1508,15 +1544,15 @@
       const span = Math.max(1, seg.x2 - seg.x1);
       const t = Math.max(0, Math.min(1, (x - seg.x1) / span));
       const baseW = seg.baseWidth1 + (seg.baseWidth2 - seg.baseWidth1) * t;
-      return applyPinch(baseW * tuning.widthMult, x);
+      return applyPinch(baseW * tuning.widthMult);
     }
 
-    // 無限模式窄軌：在區間頭尾平滑收窄與恢復
-    function applyPinch(width, x) {
-      const p = state.pinch;
-      if (!p || x <= p.startX || x >= p.endX) return width;
-      const amount = Math.min(1, (x - p.startX) / CONFIG.PINCH_IN_DIST, (p.endX - x) / CONFIG.PINCH_OUT_DIST);
-      return width - Math.max(0, width - CONFIG.INFINITE_TRACK_WIDTH) * amount;
+    // 無限模式窄軌：整條軌道隨時間漸進收窄與恢復
+    function applyPinch(width) {
+      const a = state.pinchAmt;
+      if (a <= 0) return width;
+      const eased = a * a * (3 - 2 * a);
+      return width - Math.max(0, width - CONFIG.INFINITE_TRACK_WIDTH) * eased;
     }
 
     function getSegTopYAt(seg, x) {
@@ -1594,14 +1630,15 @@
       // 灰色無磁絕緣軌道（一星簡單難度出現比例較高）
       if (roll < preset.grayTrackWeight) {
         const entryPol = randomPolarity();
-        appendTrackConnected(240, 'DOWN', 'STANDARD', entryPol, randomPolarity(entryPol));
+        appendTrackConnected(300, 'DOWN', 'STANDARD', entryPol, randomPolarity(entryPol));
         const graySeg = appendTrackConnected(330, 'FLAT', 'STANDARD', 'NONE', 'NONE');
         if (hasObstacle) {
           state.obstacles.push({
             type: 'SPIKE',
             side: 'BOTTOM',
-            x1: graySeg.x1 + 85,
-            x2: graySeg.x1 + 215,
+            // 靠近灰軌起點：下軌起跳可越過，從天花板掉落也會飛過
+            x1: graySeg.x1 + 10,
+            x2: graySeg.x1 + 76,
             height: 28
           });
         }
@@ -1616,21 +1653,21 @@
         const tPol = 'S';
         const sub = Math.random();
         if (sub < 0.45) {
-          const seg = appendTrackConnected(450, 'DOWN', 'STANDARD', bPol, tPol);
+          const seg = appendTrackConnected(480, 'DOWN', 'STANDARD', bPol, tPol);
           if (hasObstacle) {
             state.obstacles.push({
               type: 'SPIKE',
               side: Math.random() < 0.7 ? 'BOTTOM' : 'TOP',
-              x1: seg.x1 + 170,
-              x2: seg.x1 + 280,
+              x1: seg.x1 + 200,
+              x2: seg.x1 + 310,
               height: 28
             });
           }
         } else if (sub < 0.78) {
           const isDouble = hasObstacle && Math.random() < preset.doubleSpikeChance;
-          const seg = appendTrackConnected(isDouble ? 640 : 460, 'FLAT', 'NARROW', bPol, tPol);
+          const seg = appendTrackConnected(isDouble ? 700 : 500, 'FLAT', 'NARROW', bPol, tPol);
           if (hasObstacle) {
-            const firstX = isDouble ? 125 : 175;
+            const firstX = isDouble ? 160 : 200;
             state.obstacles.push({
               type: 'SPIKE',
               side: 'BOTTOM',
@@ -1644,19 +1681,19 @@
             state.obstacles.push({
               type: 'SPIKE',
               side: 'TOP',
-              x1: seg.x1 + 430,
-              x2: seg.x1 + 530,
+              x1: seg.x1 + 500,
+              x2: seg.x1 + 600,
               height: 26
             });
           }
         } else {
-          const seg = appendTrackConnected(480, 'DOWN', 'WIDE', bPol, tPol);
+          const seg = appendTrackConnected(520, 'DOWN', 'WIDE', bPol, tPol);
           if (hasObstacle) {
             state.obstacles.push({
               type: 'SPIKE',
               side: 'BOTTOM',
-              x1: seg.x1 + 185,
-              x2: seg.x1 + 305,
+              x1: seg.x1 + 220,
+              x2: seg.x1 + 340,
               height: 28
             });
           }
@@ -1669,34 +1706,34 @@
       if (subRoll < 0.25) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
-        const seg = appendTrackConnected(450, 'DOWN', 'STANDARD', bPol, tPol);
+        const seg = appendTrackConnected(520, 'DOWN', 'STANDARD', bPol, tPol);
         if (hasObstacle) {
           state.obstacles.push({
             type: 'SPIKE',
             side: 'BOTTOM',
-            x1: seg.x1 + 155,
-            x2: seg.x1 + 285,
+            x1: seg.x1 + 220,
+            x2: seg.x1 + 340,
             height: 30
           });
         }
       } else if (subRoll < 0.48) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
-        const seg = appendTrackConnected(560, 'FLAT', 'NARROW', bPol, tPol);
+        const seg = appendTrackConnected(760, 'FLAT', 'NARROW', bPol, tPol);
         if (hasObstacle) {
           state.obstacles.push({
             type: 'SPIKE',
             side: 'BOTTOM',
-            x1: seg.x1 + 115,
-            x2: seg.x1 + 225,
+            x1: seg.x1 + 190,
+            x2: seg.x1 + 300,
             height: 28
           });
           if (state.difficulty === 'HARD' || Math.random() < 0.5) {
             state.obstacles.push({
               type: 'SPIKE',
               side: 'TOP',
-              x1: seg.x1 + 335,
-              x2: seg.x1 + 455,
+              x1: seg.x1 + 550,
+              x2: seg.x1 + 660,
               height: 28
             });
           }
@@ -1704,26 +1741,26 @@
       } else if (subRoll < 0.68) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
-        const seg = appendTrackConnected(500, 'DOWN', 'WIDE', bPol, tPol);
+        const seg = appendTrackConnected(560, 'DOWN', 'WIDE', bPol, tPol);
         if (hasObstacle) {
           state.obstacles.push({
             type: 'SPIKE',
             side: 'BOTTOM',
-            x1: seg.x1 + 175,
-            x2: seg.x1 + 320,
+            x1: seg.x1 + 230,
+            x2: seg.x1 + 370,
             height: 30
           });
         }
       } else if (subRoll < 0.84) {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
-        const upSeg = appendTrackConnected(520, 'UP', 'STANDARD', bPol, tPol);
+        const upSeg = appendTrackConnected(570, 'UP', 'STANDARD', bPol, tPol);
         if (hasObstacle) {
           state.obstacles.push({
             type: 'SPIKE',
             side: 'BOTTOM',
-            x1: upSeg.x1 + 205,
-            x2: upSeg.x1 + 330,
+            x1: upSeg.x1 + 250,
+            x2: upSeg.x1 + 370,
             height: 28
           });
         }
@@ -1731,11 +1768,11 @@
       } else {
         const bPol = randomPolarity();
         const tPol = randomPolarity(bPol);
-        const seg = appendTrackConnected(480, 'DOWN', 'STANDARD', bPol, tPol);
+        const seg = appendTrackConnected(640, 'DOWN', 'STANDARD', bPol, tPol);
 
         if (hasObstacle) {
           if (Math.random() < 0.55) {
-            const mx = seg.x1 + 250;
+            const mx = seg.x1 + 350;
             const mBot = getSegBotYAt(seg, mx);
             const mW = getSegEffWidthAt(seg, mx);
             const magPol = randomPolarity();
@@ -1743,18 +1780,18 @@
               id: state.nextMagnetId++,
               x: mx,
               y: mBot - mW * 0.5,
-              r: 20,
-              captureR: 62,
-              pullR: 155,
-              fieldR: 170,
+              r: 24,
+              captureR: 116,
+              pullR: 240,
+              fieldR: 260,
               polarity: magPol,
               pulsePhase: Math.random()
             });
           } else if (state.difficulty === 'HARD' && difficultyScale > 0.2 && Math.random() < 0.5) {
             state.obstacles.push({
               type: 'BARRIER',
-              x1: seg.x1 + 190,
-              x2: seg.x1 + 290,
+              x1: seg.x1 + 270,
+              x2: seg.x1 + 370,
               topRatio: 0.62,
               botRatio: 0.38
             });
@@ -1762,8 +1799,8 @@
             state.obstacles.push({
               type: 'GATE',
               side: Math.random() < 0.5 ? 'BOTTOM' : 'TOP',
-              x1: seg.x1 + 210,
-              x2: seg.x1 + 265,
+              x1: seg.x1 + 280,
+              x2: seg.x1 + 350,
               heightRatio: 0.56,
               speed: 3.0 + difficultyScale * 1.3,
               phase: Math.random() * Math.PI * 2
@@ -1788,6 +1825,137 @@
       state.magnets = state.magnets.filter((m) => m.x - m.pullR >= state.clearUntilX);
     }
 
+    // ---------- 生命與受傷 ----------
+    function updateLivesHUD() {
+      hudLives.textContent = '♥'.repeat(Math.max(0, state.lives)) + '♡'.repeat(CONFIG.MAX_LIVES - Math.max(0, state.lives));
+    }
+
+    // 扣一條命；回傳 true 表示遊戲結束
+    function loseLife(reason) {
+      state.lives -= 1;
+      state.run.hurt = true;
+      updateLivesHUD();
+      if (state.lives <= 0) {
+        triggerGameOver(reason);
+        return true;
+      }
+      const b = state.ball;
+      state.invuln = CONFIG.INVULN_SECONDS;
+      state.combo = 0;
+      updateEnergyHUD();
+      state.shakeTimer = 0.3;
+      state.shakeIntensity = 10;
+      showBanner(`${reason}！剩 ${state.lives} 條命`);
+      sound.playCrash();
+      spawnParticles(b.x, b.y, '#fb7185', 20, 1.3);
+      spawnShockwave(b.x, b.y, '#ffffff', 100);
+      return false;
+    }
+
+    // 掉出畫面後放回下軌
+    function respawnBall() {
+      const b = state.ball;
+      b.lockedMagnet = null;
+      b.lag = 0;
+      b.x = state.cameraX;
+      const seg = getSegmentAt(b.x);
+      if (!seg) return;
+      const botY = getSegBotYAt(seg, b.x);
+      if (seg.bottomPol !== 'NONE') b.polarity = getAttractingBallPolarityFor(seg.bottomPol);
+      b.y = botY - b.r / Math.cos(seg.slopeAngle);
+      b.vy = state.speed * Math.sin(seg.slopeAngle);
+      b.attached = 'BOTTOM';
+      b.trail = [];
+      state.cameraY = botY - getSegEffWidthAt(seg, b.x) * 0.5;
+    }
+
+    // ---------- 強力磁鐵 ----------
+    function lockToMagnet(mag) {
+      const b = state.ball;
+      b.lockedMagnet = mag;
+      b.attached = null;
+      b.vy = 0;
+      b.holdTimer = 0;
+      sound.playMagnetLock();
+      spawnShockwave(mag.x, mag.y, getPolarityColor(mag.polarity), 120);
+      spawnParticles(b.x, b.y, '#fde047', 12, 1.1);
+      showBanner('被吸住了！點一下掙脫');
+    }
+
+    function releaseMagnet() {
+      const b = state.ball;
+      const mag = b.lockedMagnet;
+      if (!mag) return;
+      b.lockedMagnet = null;
+      b.immuneMagnetId = mag.id;
+      b.magnetCooldown = 0.25;
+      b.lag = b.x - state.cameraX;       // 畫面平滑追上球，避免瞬移
+      state.invuln = Math.max(state.invuln, 0.7);
+    }
+
+    // ---------- 任務 ----------
+    function getMission(index) {
+      const list = [
+        ['distance', 100, '單局跑到 100 公尺'],
+        ['orbs', 5, '單局收集 5 顆能量球'],
+        ['infinite', 1, '啟動 1 次無限模式'],
+        ['distance', 250, '單局跑到 250 公尺'],
+        ['combo', 6, '連擊達到 6'],
+        ['clean', 150, '不失誤跑到 150 公尺'],
+        ['distance', 400, '單局跑到 400 公尺'],
+        ['infinite', 2, '單局啟動 2 次無限模式'],
+        ['orbs', 20, '單局收集 20 顆能量球'],
+        ['clean', 300, '不失誤跑到 300 公尺']
+      ];
+      if (index < list.length) {
+        const [type, goal, text] = list[index];
+        return { type, goal, text };
+      }
+      const goal = 500 + (index - list.length) * 150;
+      return { type: 'distance', goal, text: `單局跑到 ${goal} 公尺` };
+    }
+
+    function updateMissionUI() {
+      const text = `任務 ${prefs.mission + 1}：${getMission(prefs.mission).text}`;
+      startMission.textContent = text;
+      endMission.textContent = `下一個${text}`;
+    }
+
+    function checkMission() {
+      if (state.runCustom || state.status !== 'PLAYING') return;
+      const m = getMission(prefs.mission);
+      const progress = {
+        distance: state.distanceMeters,
+        clean: state.run.hurt ? 0 : state.distanceMeters,
+        orbs: state.run.orbs,
+        infinite: state.run.infinite,
+        combo: state.maxCombo
+      }[m.type];
+      if (progress < m.goal) return;
+      prefs.mission += 1;
+      savePrefs();
+      updateMissionUI();
+      showBanner('任務完成！');
+    }
+
+    // 第一次遇到新機關時給一句提示（每種只出現一次）
+    function showFirstTimeHints() {
+      const ahead = (x) => x > state.ball.x + 120 && x < state.ball.x + 420;
+      const tip = (key, text) => {
+        prefs.seen[key] = 1;
+        savePrefs();
+        showBanner(text);
+        state.milestoneTimer = 2.4;
+      };
+      if (!prefs.seen.magnet && state.magnets.some((m) => ahead(m.x))) {
+        tip('magnet', '強磁！被吸住就點一下');
+      } else if (!prefs.seen.gate && state.obstacles.some((o) => o.type === 'GATE' && ahead(o.x1))) {
+        tip('gate', '閘門端面可以踩上去');
+      } else if (!prefs.seen.gray && state.segments.some((g) => g.bottomPol === 'NONE' && ahead(g.x1))) {
+        tip('gray', '灰軌沒磁力，球會下墜');
+      }
+    }
+
     // ---------- 能量量表與無限模式 ----------
     function setGauge(ratio) {
       const r = Math.max(0, Math.min(1, ratio));
@@ -1806,11 +1974,11 @@
       state.infiniteStartX = state.cameraX;
       state.infiniteEndX = state.cameraX + length;
       state.clearUntilX = state.infiniteEndX + baseSpeed * CONFIG.INFINITE_BUFFER_SECONDS;
-      state.pinch = { startX: state.cameraX, endX: state.infiniteEndX };
+      state.run.infinite += 1;
       state.bounceDir = b.attached === 'TOP' ? 1 : -1;
       b.attached = null;
       b.coyoteTimer = 0;
-      b.lockedMagnet = null;
+      if (b.lockedMagnet) releaseMagnet();
       clearHazards();
 
       energyGauge.classList.add('active');
@@ -1895,9 +2063,15 @@
         if (blocked) continue;
         const roll = Math.random();
         const lane = roll < 0.4 ? 'BOTTOM' : roll < 0.75 ? 'TOP' : 'MID';
-        state.orbs.push({ x, lane, taken: false, missed: false });
+        const heart = state.lives < CONFIG.MAX_LIVES && Math.random() < CONFIG.HEART_CHANCE;
+        state.orbs.push({ x, lane, heart, taken: false, missed: false });
         return;
       }
+    }
+
+    function getGateHeight(obs, trackWidth) {
+      const osc = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.time * obs.speed + obs.phase));
+      return trackWidth * obs.heightRatio * osc;
     }
 
     function getOrbY(orb, seg) {
@@ -1927,6 +2101,14 @@
         const orbY = getOrbY(orb, seg);
         if (Math.hypot(orb.x - b.x, orbY - b.y) < b.r + 14) {
           orb.taken = true;
+          if (orb.heart) {
+            state.lives = Math.min(CONFIG.MAX_LIVES, state.lives + 1);
+            updateLivesHUD();
+            showBanner('生命 +1');
+            spawnParticles(orb.x, orbY, '#fb7185', 14, 0.9);
+            continue;
+          }
+          state.run.orbs += 1;
           state.combo += 1;
           state.maxCombo = Math.max(state.maxCombo, state.combo);
           const gain = CONFIG.ORB_POINTS * getMultiplier();
@@ -1942,7 +2124,7 @@
           }
         } else if (orb.x < b.x - b.r - 30) {
           orb.missed = true;
-          if (!state.infinite) {   // 漏接：連擊歸零（無限模式中不扣）
+          if (!state.infinite && !orb.heart) {   // 漏接：連擊歸零（無限模式中不扣）
             state.combo = 0;
             updateEnergyHUD();
           }
@@ -2118,9 +2300,7 @@
       if (b.lockedMagnet) {
         const mag = b.lockedMagnet;
         if (isRepelling(b.polarity, mag.polarity)) {
-          b.lockedMagnet = null;
-          b.immuneMagnetId = mag.id;
-          b.magnetCooldown = 0.25;
+          releaseMagnet();
           b.vy = slopeVy - CONFIG.REPEL_IMPULSE * 0.72;
           b.squashX = 0.72;
           b.squashY = 1.32;
@@ -2128,6 +2308,15 @@
           spawnShockwave(mag.x, mag.y, '#fde047', 110);
           spawnParticles(b.x, b.y, polColor, 18, 1.3);
         }
+        return;
+      }
+
+      // 站在閘門端面上：點擊跳開
+      if (b.onGate) {
+        b.vy = slopeVy + (b.onGate === 'BOTTOM' ? -1 : 0.85) * CONFIG.REPEL_IMPULSE;
+        b.onGate = null;
+        sound.playRepel();
+        spawnShockwave(b.x, b.y, polColor, 70);
         return;
       }
 
@@ -2186,7 +2375,11 @@
       state.energy = 0;
       state.gauge = 0;
       state.infinite = false;
-      state.pinch = null;
+      state.pinchAmt = 0;
+      state.lives = CONFIG.MAX_LIVES;
+      state.invuln = 0;
+      state.run = { orbs: 0, infinite: 0, hurt: false };
+      updateLivesHUD();
       state.clearUntilX = -Infinity;
       energyGauge.classList.remove('active');
       setGauge(0);
@@ -2233,6 +2426,9 @@
       b.lockedMagnet = null;
       b.magnetCooldown = 0;
       b.immuneMagnetId = -1;
+      b.holdTimer = 0;
+      b.lag = 0;
+      b.onGate = null;
 
       hudDistance.textContent = '0 公尺';
     }
@@ -2252,6 +2448,7 @@
       state.status = 'PLAYING';
       state.runCustom = isCustomTuning();
       hudEnergy.classList.remove('hidden');
+      hudLives.classList.remove('hidden');
       energyGauge.classList.remove('hidden');
       updateCustomNote();
       state.paused = false;
@@ -2271,6 +2468,8 @@
       state.status = 'START';
       resetWorld();
       hudEnergy.classList.add('hidden');
+      hudLives.classList.add('hidden');
+      updateMissionUI();
       updateRuleTagsUI();
       energyGauge.classList.add('hidden');
       updateCustomNote();
@@ -2285,7 +2484,7 @@
       updateHudButtonsVisibility();
     }
 
-    function triggerGameOver(outcomeText = '撞毀') {
+    function triggerGameOver(outcomeText = '撞到尖刺') {
       if (state.status === 'GAMEOVER') return;
       const isNewRecord = !state.runCustom && state.distanceMeters > state.runStartBest;
       commitRecord();
@@ -2309,6 +2508,7 @@
       endEnergy.textContent = `能量 ${state.energy}・最高連擊 ${state.maxCombo}`;
       newRecordBadge.classList.toggle('hidden', !isNewRecord);
 
+      updateMissionUI();
       pauseScreen.classList.add('hidden');
       gameOverScreen.classList.remove('hidden');
       updateHudButtonsVisibility();
@@ -2382,6 +2582,7 @@
       if (b.coyoteTimer > 0) b.coyoteTimer = Math.max(0, b.coyoteTimer - dt);
       if (b.bufferTimer > 0) b.bufferTimer = Math.max(0, b.bufferTimer - dt);
       if (b.magnetCooldown > 0) b.magnetCooldown = Math.max(0, b.magnetCooldown - dt);
+      if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
       b.squashX += (1 - b.squashX) * Math.min(1, dt * 14);
       b.squashY += (1 - b.squashY) * Math.min(1, dt * 14);
 
@@ -2419,23 +2620,42 @@
         effectiveTargetSpeed = baseTargetSpeed * CONFIG.INFINITE_SPEED_MULT;
       }
 
+      // 窄軌漸變：結束前提早開始恢復
+      const pinchTarget =
+        state.infinite && state.infiniteEndX - state.cameraX > state.speed * CONFIG.PINCH_SECONDS ? 1 : 0;
+      const pinchStep = dt / CONFIG.PINCH_SECONDS;
+      state.pinchAmt += Math.max(-pinchStep, Math.min(pinchStep, pinchTarget - state.pinchAmt));
+
       const speedLerpRate = slopeType === 'UP' && !isMagnetizedToRail ? 3.2 : 5.5;
       state.speed += (effectiveTargetSpeed - state.speed) * Math.min(1, dt * speedLerpRate);
 
       const vx = state.speed * Math.cos(slopeAngle);
       const slopeVy = state.speed * Math.sin(slopeAngle);
 
-      state.cameraX += vx * dt;
+      // 被強磁吸住時畫面停下，不會再把球甩出畫面
+      if (b.lockedMagnet) {
+        b.holdTimer += dt;
+        if (b.holdTimer >= CONFIG.MAGNET_HOLD_SECONDS) {
+          const mag = b.lockedMagnet;
+          b.polarity = b.polarity === 'N' ? 'S' : 'N';   // 逾時自動彈開
+          releaseMagnet();
+          if (loseLife('被強磁困住')) return;
+          b.vy = -CONFIG.REPEL_IMPULSE * 0.6;
+        }
+      }
+      if (!b.lockedMagnet) state.cameraX += vx * dt;
 
       if (b.lockedMagnet) {
         const mag = b.lockedMagnet;
         const orbitAngle = state.time * 9.5;
         const orbitR = mag.r + b.r * 0.55;
-        b.x = mag.x + Math.cos(orbitAngle) * orbitR * 0.45;
-        b.y = mag.y + Math.sin(orbitAngle) * orbitR;
+        const follow = Math.min(1, dt * 14);   // 平滑吸入
+        b.x += (mag.x + Math.cos(orbitAngle) * orbitR * 0.45 - b.x) * follow;
+        b.y += (mag.y + Math.sin(orbitAngle) * orbitR - b.y) * follow;
         b.rotation += 14 * dt;
       } else {
-        b.x = state.cameraX;
+        b.lag *= Math.exp(-5 * dt);
+        b.x = state.cameraX + b.lag;
         const dirSign = b.attached === 'TOP' ? -1 : 1;
         b.rotation += dirSign * (state.speed / b.r) * dt;
 
@@ -2499,6 +2719,10 @@
             b.attached = null;
             b.lastAttached = 'TOP';
             b.coyoteTimer = CONFIG.COYOTE_TIME;
+          } else if (seg.topPol === 'NONE') {
+            // 灰色天花板沒有磁力：受重力下墜
+            b.attached = null;
+            b.vy = slopeVy + 40;
           } else if (isRepelling(b.polarity, seg.topPol)) {
             b.attached = null;
             b.vy = CONFIG.REPEL_IMPULSE * 0.88;
@@ -2524,7 +2748,10 @@
                 const ratio = clampedDist / CONFIG.MAG_FALLOFF_DIST;
                 const fieldAccel = (CONFIG.MAG_MAX_ACCEL * tuning.magStrength) / (1 + ratio * ratio);
                 if (isAttracting(b.polarity, seg.topPol)) {
-                  accY -= fieldAccel;
+                  // 保證吸得上天花板，速度越快吸得越快
+                  const speedScale = Math.max(1, Math.min(1.35, state.speed / 320));
+                  const minPull = CONFIG.GRAVITY * CONFIG.TOP_PULL_RATIO * speedScale * tuning.magStrength;
+                  accY -= Math.max(fieldAccel, minPull);
                 } else if (isRepelling(b.polarity, seg.topPol) && clampedDist < 95) {
                   accY += fieldAccel * 0.65;
                 }
@@ -2561,18 +2788,13 @@
               if (dist <= mag.pullR) {
                 if (isAttracting(b.polarity, mag.polarity)) {
                   if (dist <= mag.captureR) {
-                    b.lockedMagnet = mag;
-                    b.attached = null;
-                    b.vy = 0;
-                    sound.playMagnetLock();
-                    spawnShockwave(mag.x, mag.y, getPolarityColor(mag.polarity), 85);
-                    spawnParticles(b.x, b.y, '#fde047', 12, 1.1);
+                    lockToMagnet(mag);
                     break;
                   } else {
-                    const pull = 1650 * tuning.magStrength * (1 - dist / mag.pullR);
+                    const pull = 2800 * tuning.magStrength * (1 - dist / (mag.pullR * 1.15));
                     accY += (dy / Math.max(1, dist)) * pull;
                   }
-                } else if (isRepelling(b.polarity, mag.polarity) && dist < mag.captureR * 1.15) {
+                } else if (isRepelling(b.polarity, mag.polarity) && dist < mag.captureR * 0.85) {
                   const push = 1200 * tuning.magStrength;
                   accY -= (dy / Math.max(1, dist)) * push;
                 }
@@ -2582,7 +2804,7 @@
 
           if (!b.lockedMagnet) {
             b.vy += accY * dt;
-            b.vy = Math.max(-980, Math.min(1150, b.vy));
+            b.vy = Math.max(-1150, Math.min(1150, b.vy));
             b.y += b.vy * dt;
 
             if (seg) {
@@ -2635,12 +2857,7 @@
             if (mag.id === b.immuneMagnetId) continue;
             const dist = Math.hypot(mag.x - b.x, mag.y - b.y);
             if (dist <= mag.captureR && isAttracting(b.polarity, mag.polarity)) {
-              b.lockedMagnet = mag;
-              b.attached = null;
-              b.vy = 0;
-              sound.playMagnetLock();
-              spawnShockwave(mag.x, mag.y, getPolarityColor(mag.polarity), 85);
-              spawnParticles(b.x, b.y, '#fde047', 12, 1.1);
+              lockToMagnet(mag);
               break;
             }
           }
@@ -2651,6 +2868,8 @@
       // 狀況 C：障礙物碰撞檢測
       // ------------------------------------------------------------------------
       const hitR = b.r * 0.78;
+      b.onGate = null;
+      let hit = null;
       for (let i = 0; i < state.obstacles.length; i++) {
         const obs = state.obstacles[i];
         if (b.x + hitR < obs.x1 + 4 || b.x - hitR > obs.x2 - 4) continue;
@@ -2659,45 +2878,52 @@
         const obsBotY = obsSeg ? getSegBotYAt(obsSeg, b.x) : botY;
         const obsTopY = obsSeg ? getSegTopYAt(obsSeg, b.x) : topY;
         const obsWidth = obsBotY - obsTopY;
+        let touching = false;
 
         if (obs.type === 'SPIKE') {
-          if (obs.side === 'BOTTOM') {
-            if (b.y + hitR > obsBotY - obs.height + 4 && b.y - hitR < obsBotY + 4) {
-              triggerGameOver('撞毀');
-              return;
-            }
-          } else {
-            if (b.y - hitR < obsTopY + obs.height - 4 && b.y + hitR > obsTopY - 4) {
-              triggerGameOver('撞毀');
-              return;
-            }
-          }
+          touching = obs.side === 'BOTTOM'
+            ? b.y + hitR > obsBotY - obs.height + 4 && b.y - hitR < obsBotY + 4
+            : b.y - hitR < obsTopY + obs.height - 4 && b.y + hitR > obsTopY - 4;
         } else if (obs.type === 'BARRIER') {
           const yTop = obsBotY - obsWidth * obs.topRatio;
           const yBot = obsBotY - obsWidth * obs.botRatio;
-          if (b.y + hitR > yTop + 3 && b.y - hitR < yBot - 3) {
-            triggerGameOver('撞毀');
-            return;
-          }
+          touching = b.y + hitR > yTop + 3 && b.y - hitR < yBot - 3;
         } else if (obs.type === 'GATE') {
-          const maxH = obsWidth * obs.heightRatio;
-          const curH = maxH * (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.time * obs.speed + obs.phase)));
-          if (obs.side === 'BOTTOM') {
-            if (b.y + hitR > obsBotY - curH && b.y - hitR < obsBotY + 4) {
-              triggerGameOver('撞毀');
-              return;
-            }
+          const fromBottom = obs.side === 'BOTTOM';
+          const curH = getGateHeight(obs, obsWidth);
+          const tipY = fromBottom ? obsBotY - curH : obsTopY + curH;
+          const overlap = fromBottom
+            ? b.y + b.r > tipY && b.y - hitR < obsBotY + 4
+            : b.y - b.r < tipY && b.y + hitR > obsTopY - 4;
+          if (!overlap) continue;
+          // 球心還在端面外側：踩在閘門上，不算撞毀；撞到側面才算
+          const onFace = fromBottom ? b.y <= tipY + b.r * 0.35 : b.y >= tipY - b.r * 0.35;
+          if (onFace && !state.infinite) {
+            b.y = tipY + (fromBottom ? -b.r : b.r);
+            b.vy = slopeVy;
+            b.attached = null;
+            b.onGate = obs.side;
           } else {
-            if (b.y - hitR < obsTopY + curH && b.y + hitR > obsTopY - 4) {
-              triggerGameOver('撞毀');
-              return;
-            }
+            touching = true;
           }
         }
+
+        if (touching && state.invuln <= 0) {
+          hit = obs;
+          break;
+        }
+      }
+
+      if (hit) {
+        const reason = { SPIKE: '撞到尖刺', BARRIER: '撞到阻擋塊', GATE: '撞到閘門' }[hit.type];
+        state.obstacles = state.obstacles.filter((o) => o !== hit);   // 撞碎，不重複扣命
+        if (loseLife(reason)) return;
       }
 
       updateScoring();
       updateInfinite();
+      checkMission();
+      showFirstTimeHints();
 
       // 新手引導：接近第一個尖刺時暫停，等玩家點擊
       const spike = state.tutorialSpike;
@@ -2721,8 +2947,8 @@
       const scr = worldToScreen(b.x, b.y);
       const rPx = b.r * viewScale;
       if (scr.x + rPx < 0 || scr.y - rPx > viewHeight || scr.y + rPx < 0) {
-        triggerGameOver('出界');
-        return;
+        if (loseLife('掉出畫面')) return;
+        respawnBall();
       }
     }
 
@@ -2763,9 +2989,7 @@
       const thickness = 32;
 
       const surfaceY = (x) => (isTop ? getSegTopYAt(seg, x) : getSegBotYAt(seg, x));
-      const pinch = state.pinch;
-      const curved = isTop && pinch && seg.x2 > pinch.startX && seg.x1 < pinch.endX;
-      const steps = curved ? Math.ceil((seg.x2 - seg.x1) / 20) : 1;
+      const steps = 1;
       const outerShift = isTop ? -thickness : thickness;
       const surface = [];
       const outer = [];
@@ -2952,13 +3176,13 @@
             ctx.lineTo(pR.x - 5 * viewScale, pR.y + 6 * viewScale);
             ctx.lineTo(pTip.x, pTip.y);
             ctx.closePath();
-            ctx.fillStyle = '#450a0a';
+            ctx.fillStyle = '#334155';
             ctx.fill();
 
             const grad = ctx.createLinearGradient(pTip.x, pTip.y, pL.x, pL.y);
-            grad.addColorStop(0, '#fda4af');
-            grad.addColorStop(0.35, '#ef4444');
-            grad.addColorStop(1, '#7f1d1d');
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.5, '#e2e8f0');
+            grad.addColorStop(1, '#94a3b8');
 
             ctx.beginPath();
             ctx.moveTo(pL.x, pL.y);
@@ -2967,7 +3191,7 @@
             ctx.closePath();
             ctx.fillStyle = grad;
             ctx.fill();
-            ctx.strokeStyle = 'rgba(254, 202, 202, 0.55)';
+            ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 1.1 * viewScale;
             ctx.stroke();
           }
@@ -3012,9 +3236,8 @@
           const w1 = getSegEffWidthAt(seg, obs.x1);
           const w2 = getSegEffWidthAt(seg, obs.x2);
 
-          const osc = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.time * obs.speed + obs.phase));
-          const h1 = w1 * obs.heightRatio * osc;
-          const h2 = w2 * obs.heightRatio * osc;
+          const h1 = getGateHeight(obs, w1);
+          const h2 = getGateHeight(obs, w2);
 
           const yTip1 = isBottom ? yBase1 - h1 : yBase1 + h1;
           const yTip2 = isBottom ? yBase2 - h2 : yBase2 + h2;
@@ -3031,10 +3254,17 @@
           ctx.lineTo(p3.x, p3.y);
           ctx.lineTo(p4.x, p4.y);
           ctx.closePath();
-          ctx.fillStyle = '#991b1b';
+          ctx.fillStyle = '#475569';
           ctx.fill();
-          ctx.strokeStyle = '#f87171';
+          ctx.strokeStyle = '#cbd5e1';
           ctx.lineWidth = 2 * viewScale;
+          ctx.stroke();
+          // 綠色端面：可踩踏
+          ctx.beginPath();
+          ctx.moveTo(p4.x, p4.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 6 * viewScale;
           ctx.stroke();
           ctx.restore();
         }
@@ -3116,6 +3346,48 @@
           ctx.stroke();
         }
 
+        // 掙脫倒數環
+        if (state.ball.lockedMagnet === mag) {
+          const left = Math.max(0, 1 - state.ball.holdTimer / CONFIG.MAGNET_HOLD_SECONDS);
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, 62 * viewScale, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 7 * viewScale;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // 畫面右緣預警：即將出現的障礙與強磁
+    function drawHazardWarnings() {
+      if (state.status !== 'PLAYING') return;
+      const marks = state.obstacles
+        .map((o) => ({ x: o.x1, side: o.side }))
+        .concat(state.magnets.map((m) => ({ x: m.x - m.r, side: 'MID' })));
+      for (const mark of marks) {
+        const seg = getSegmentAt(mark.x);
+        if (!seg) continue;
+        const bot = getSegBotYAt(seg, mark.x);
+        const w = getSegEffWidthAt(seg, mark.x);
+        const wy = mark.side === 'BOTTOM' ? bot - 26 : mark.side === 'TOP' ? bot - w + 26 : bot - w * 0.5;
+        const p = worldToScreen(mark.x, wy);
+        const gap = p.x - viewWidth;
+        if (gap <= 0 || gap > 280 * viewScale) continue;
+        const cx = viewWidth - 18;
+        const cy = Math.max(24, Math.min(viewHeight - 24, p.y));
+        ctx.save();
+        ctx.globalAlpha = 0.55 + 0.35 * Math.sin(state.time * 14);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+        ctx.fillStyle = '#111827';
+        ctx.font = '900 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('!', cx, cy + 1);
         ctx.restore();
       }
     }
@@ -3156,6 +3428,14 @@
         const p = worldToScreen(orb.x, getOrbY(orb, seg));
         if (p.x < -40 || p.x > viewWidth + 40) continue;
         const r = (8 + Math.sin(state.time * 6 + orb.x) * 1.2) * viewScale;
+        if (orb.heart) {
+          ctx.fillStyle = '#fb7185';
+          ctx.font = `900 ${Math.round(r * 3.4)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('♥', p.x, p.y);
+          continue;
+        }
 
         ctx.beginPath();
         ctx.arc(p.x, p.y, r * 1.9, 0, Math.PI * 2);
@@ -3225,6 +3505,8 @@
       const scr = worldToScreen(b.x, b.y);
       const rPx = b.r * viewScale;
       const seg = getSegmentAt(b.x);
+      // 受傷無敵時閃爍
+      if (state.status === 'PLAYING' && state.invuln > 0 && Math.floor(state.invuln * 12) % 2 === 0) return;
       const slopeAng = seg ? seg.slopeAngle : RAD_DOWN;
 
       ctx.save();
@@ -3343,6 +3625,7 @@
       drawBall();
       drawInfiniteEffect();
       drawEffects();
+      drawHazardWarnings();
 
       ctx.restore();
     }
@@ -3597,6 +3880,7 @@
       updateRuleTagsUI();
       updateHudButtonsVisibility();
       applyDifficulty(prefs.difficulty, true);
+      updateMissionUI();
       resetWorld();
       requestAnimationFrame(gameLoop);
     });
